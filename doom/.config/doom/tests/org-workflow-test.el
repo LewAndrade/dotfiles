@@ -12,22 +12,10 @@
   (expand-file-name "../lisp/org-calendar-auth.el" (file-name-directory load-file-name)))
 (defvar my/org-calendar-auth-worker-file my/org-calendar-test-worker-file)
 
-;; Evaluate the actual helpers, without Doom, credentials, or network access.
-(with-temp-buffer
-  (insert-file-contents
-   (expand-file-name "../config.org" (file-name-directory load-file-name)))
-  (dolist (section '("org-workflow" "org-calendar"))
-    (goto-char (point-min))
-    (search-forward (concat ";; BEGIN " section))
-    (forward-line 1)
-    (let ((start (point))
-          (end (progn (search-forward (concat ";; END " section))
-                      (line-beginning-position))))
-      (save-restriction
-        (narrow-to-region start end)
-        (goto-char (point-min))
-        (while (progn (skip-chars-forward " \t\n\r") (< (point) (point-max)))
-          (eval (read (current-buffer)) t))))))
+;; Load definitions, not Doom startup, private settings, or sync timers.
+(add-to-list 'load-path (expand-file-name "../lisp" (file-name-directory load-file-name)))
+(require 'my-org-workflow)
+(require 'my-org-calendar)
 
 (defvar org-gcal-client-id nil)
 (defvar org-gcal-client-secret nil)

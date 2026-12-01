@@ -28,19 +28,8 @@
       (emacs-lisp-mode)
       (check-parens))))
 
-;; Load just our helpers from the literate config, without starting Doom.
-(with-temp-buffer
-  (insert-file-contents
-   (expand-file-name "../config.org" (file-name-directory load-file-name)))
-  (goto-char (point-min))
-  (re-search-forward "^\\*\\* Skills and file completion")
-  (let ((start (point)))
-    (re-search-forward "^\\*\\* The package")
-    (narrow-to-region start (match-beginning 0))
-    (goto-char (point-min))
-    (while (re-search-forward "^(def\\(?:un\\|var\\|face\\) " nil t)
-      (goto-char (match-beginning 0))
-      (eval (read (current-buffer)) t))))
+(add-to-list 'load-path (expand-file-name "../lisp" (file-name-directory load-file-name)))
+(require 'my-agent-completion)
 
 (ert-deftest my/skill-picker-searches-descriptions-and-filters-commands ()
   (with-temp-buffer
@@ -122,7 +111,7 @@
     (setq major-mode 'agent-shell-viewport-edit-mode)
     (insert "Draft")
     (cl-letf (((symbol-function 'require) (lambda (&rest _) t))
-              ((symbol-function 'agent-shell--shell-buffer) (lambda (&rest _) (current-buffer)))
+               ((symbol-function 'agent-shell-shell-buffer) (lambda (&rest _) (current-buffer)))
               ((symbol-function 'my/agent-shell-skill-candidates) (lambda (_) '(row)))
               ((symbol-function 'my/agent-shell-read-skill) (lambda (_) (signal 'quit nil))))
       (condition-case nil (my/agent-shell-insert-skill) (quit nil))
@@ -154,7 +143,7 @@
                       ((symbol-function 'agent-shell-cwd) (lambda () directory))
                       ((symbol-function 'project-current) (lambda (&rest _) nil)))
               (let* ((result (my/agent-shell-file-completion
-                              (lambda () '(2 2 nil :exclusive no))))
+                              (lambda () '(2 2 nil :exclusive no :company-prefix-length t))))
                      (table (nth 2 result)))
                 (should (eq (plist-get (nthcdr 3 result) :company-prefix-length) t))
                 (should (member "empty.txt" (all-completions "" table)))

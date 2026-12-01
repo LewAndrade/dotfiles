@@ -26,16 +26,25 @@
 (defvar-local my/org-calendar-view-profile nil
   "Visible profile: nil for both, or work/personal as a string.")
 
+(defface my/org-week-work-task '((((background light)) :foreground "#257c78") (t :foreground "#7fbbb3")) "Work tasks." :group 'org)
+(defface my/org-week-personal-task '((((background light)) :foreground "#a15c2d") (t :foreground "#e69875")) "Personal tasks." :group 'org)
+(defface my/org-week-work-event '((((background light)) :foreground "#946b19") (t :foreground "#dbbc7f")) "Local work events." :group 'org)
+(defface my/org-week-personal-event '((((background light)) :foreground "#975477") (t :foreground "#d699b6")) "Personal calendar events." :group 'org)
+(defface my/org-week-wise '((((background light)) :foreground "#567e25") (t :foreground "#a7c080")) "Read-only Wise meetings." :group 'org)
 (defun my/org-calendar-view--color (headline)
-  "Colour HEADLINE by its existing Work/Personal category, without adding tags."
+  "Colour by source, independently of Google Calendar colors or TODO state."
   (save-excursion
     (goto-char (org-element-property :begin headline))
-    (face-foreground (if (equal (org-get-category) "Work")
-                         'font-lock-keyword-face 'font-lock-string-face) nil t)))
+    (face-foreground
+     (pcase (file-name-nondirectory (or buffer-file-name ""))
+       ("calendar-wise.org" 'my/org-week-wise)
+       ("calendar-work.org" 'my/org-week-work-event)
+       ("calendar-personal.org" 'my/org-week-personal-event)
+       (_ (if (equal (org-get-category) "Work") 'my/org-week-work-task 'my/org-week-personal-task))) nil t)))
 
 ;; The central files, shared by listing and edits.
 (defconst my/org-calendar-view--files
-  '("work.org" "personal.org" "calendar-work.org" "calendar-personal.org"))
+  '("work.org" "personal.org" "calendar-work.org" "calendar-personal.org" "calendar-wise.org"))
 
 (defmacro my/org-calendar-view--with-settings (auto-save &rest body)
   "Run BODY with the Org backend settings the week uses.
@@ -76,7 +85,7 @@ work, plus a `:heading-marker' for visiting and filtering."
         (let* ((source (org-timegrid-event-source event))
                (marker (plist-get source :marker))
                (calendar-file (member (expand-file-name (plist-get source :file))
-                                      (mapcar #'my/org-file '("calendar-work.org" "calendar-personal.org"))))
+                                       (mapcar #'my/org-file '("calendar-work.org" "calendar-personal.org" "calendar-wise.org"))))
                (state (org-with-point-at marker (org-get-todo-state))))
           (when (if calendar-file
                     (and (null state) (eq (plist-get source :kind) 'timestamp))
@@ -86,7 +95,8 @@ work, plus a `:heading-marker' for visiting and filtering."
               (setf (org-timegrid-event-title event)
                     (format "%s %s" state (org-timegrid-event-title event))))
             (setf (org-timegrid-event-source event)
-                  (append (list :heading-marker (my/org-calendar-view--heading-marker marker)
+                  (append (list :read-only (and (equal (plist-get source :file) (my/org-file "calendar-wise.org")) 'wise)
+                                :heading-marker (my/org-calendar-view--heading-marker marker)
                                 :state-prefix (and (not calendar-file) state))
                           source)
                   (org-timegrid-event-metadata event)
@@ -154,7 +164,7 @@ work, plus a `:heading-marker' for visiting and filtering."
                          :id (list 'google (plist-get event :id))
                          :title (or (plist-get event :summary) "busy") :start from :end to
                          :all-day (and (plist-get (plist-get event :start) :date) t)
-                         :color (face-foreground 'font-lock-string-face nil t)
+                          :color (face-foreground 'my/org-week-personal-event nil t)
                          :source (my/org-calendar-view--read-only-source
                                   marker 'occurrence (plist-get event :id))
                          :metadata (list :prepare-edit #'my/org-calendar-view--refuse-edit))
@@ -170,7 +180,7 @@ Listing never changes a file."
     (if (null my/org-calendar-view-profile) events
       (let ((files (mapcar #'my/org-file
                           (if (equal my/org-calendar-view-profile "work")
-                              '("work.org" "calendar-work.org")
+                               '("work.org" "calendar-work.org" "calendar-wise.org")
                             '("personal.org" "calendar-personal.org")))))
         (cl-remove-if-not
          (lambda (event)
@@ -239,6 +249,10 @@ events with several timestamps and an unsaved buffer are refused."
     (pcase (plist-get source :read-only)
       ('occurrence (user-error "Repeating Google event: edit it in Google Calendar"))
       ('deadline (user-error "Deadline marker: change the deadline in the task")))
+    (when (or (eq (plist-get source :read-only) 'wise)
+              (and (markerp marker) (marker-buffer marker)
+                   (equal (buffer-file-name (marker-buffer marker)) (my/org-file "calendar-wise.org"))))
+      (user-error "Wise meeting is read-only: edit it in Google or Apple Calendar"))
     (unless (and (markerp marker) (marker-buffer marker))
       (user-error "The source is no longer open; refresh the week view"))
     (when (plist-get metadata :repeater-type)
@@ -577,4 +591,6 @@ nests columns inside columns, which transient cannot draw."
     (advice-add 'my/org-calendar-auto--finish :after #'my/org-calendar-view-refresh-visible))
   (message "Week: hjkl move, c create, e/t/d edit, u undo, RET opens, ? keys"))
 
+(add-hook 'my/org-work-calendar-change-hook #'my/org-calendar-view-refresh-visible)
+(add-hook 'my/org-wise-calendar-change-hook #'my/org-calendar-view-refresh-visible)
 (provide 'org-calendar-view)

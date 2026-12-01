@@ -22,6 +22,27 @@ Leave nil to allow secondary calendars only. Never use the alias `primary'.")
   "File buffers that background sync opened and nobody has looked at since.")
 
 (defvar persp-add-buffer-on-find-file)
+(defvar org-indent-agentized-buffers)
+(defvar org-indent-agent-timer)
+(defvar org-indent-agent-resume-timer)
+(declare-function org-indent-initialize-agent "org-indent" ())
+
+(defun my/org-indent-stop-orphaned-timers (&rest _)
+  "Stop idle indentation agents when none of their buffers remain queued.
+Org can start a new agent before the old one gets an idle turn to stop.
+The old timer then loses its handle and survives every background file open."
+  (when (and (boundp 'org-indent-agentized-buffers)
+             (not (seq-some #'buffer-live-p org-indent-agentized-buffers)))
+    (dolist (timer (copy-sequence timer-idle-list))
+      (when (eq (timer--function timer) #'org-indent-initialize-agent)
+        (cancel-timer timer)))
+    (setq org-indent-agentized-buffers nil
+          org-indent-agent-timer nil
+          org-indent-agent-resume-timer nil)))
+
+(with-eval-after-load 'org-indent
+  (advice-add 'org-indent-mode :before #'my/org-indent-stop-orphaned-timers)
+  (my/org-indent-stop-orphaned-timers))
 
 (defun my/org-quietly (fn &rest args)
   "Call FN with ARGS, keeping files it opens out of workspaces and recent files.

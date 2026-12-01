@@ -1,0 +1,288 @@
+#+title: Configuration compatibility and troubleshooting
+#+startup: content
+#+options: toc:2
+
+* Scope
+
+[[file:../config.org][config.org]] is the settings and keybinding guide. This page records why
+non-obvious patches remain. Edit implementation directly in =lisp/=.
+
+The loader resolves the real source directory through the =config.org= symlink.
+New implementation files therefore do not require individual Stow links before
+startup. Keep that resolution if reorganizing the checkout or deployment.
+
+The extraction was checked on Emacs 30.2 and Org 9.8.7 on 2026-11-12.
+That does not prove every upstream bug still exists. Recheck each patch
+against the installed package before retiring it. Preserve calendar approvals,
+conflict checks, and restrictions on background authorization.
+
+* Compatibility registry
+
+Internal symbols containing =--= deserve review when their package changes.
+The behavior in the last column must survive removing or replacing a patch.
+
+| Area | Targets or hook | Required behavior |
+|------+-----------------+-------------------|
+| Capture frame | =+org-capture/open-frame= | Centered small frame, browser callback preserved, no overlapping capture |
+| Popup kill | =kill-current-buffer=, vterm hook | Close dedicated popup before killing; ordinary buffers unchanged |
+| Project roots | Doom Projectile dirconfig advice and =.project= marker | jdtls XML neither overrides VCS roots nor becomes ignore rules |
+| Agenda formatting | =org-agenda-format-item=, =org-agenda-highlight-todo= | Compact Today keeps source actions and all time/deadline warnings |
+| Agenda updates | =org-agenda-schedule=, =org-agenda-deadline=, =org-agenda-change-all-lines=, =org-agenda-prepare= | Review sections, tag alignment and workflow order survive redraw |
+| Capture grid | =org-capture-select-template= | Explicit keys and foreign templates pass through normally |
+| Calendar publishing | =org-gcal--capture-post=, =org-gcal--refile-post= | Implicit hooks cannot bypass the guarded queue |
+| Calendar authorization | =org-gcal--get-access-token=, =org-gcal--refresh-token= | Background paths never open login or block on secret prompts |
+| Agenda strip | =org-timegrid-agenda-insert= | Uses recurrence-aware week data after agenda styling |
+| Background Org reads | =org-get-agenda-file-buffer=, =org-timegrid-org--list-events= | Do not pollute workspaces or recent files |
+| Invisible modeline | =mode-line-invisible-mode= | Drop only malformed saved state |
+| Shell submission | =comint-send-input= | Return agent shell to Evil normal state, not other modes |
+| Agent completion | =agent-shell--file-completion-at-point= | Outside-project directory completion and correctly quoted file mentions |
+| Budget header | =agent-shell--make-header-model= | Monthly budgets in the lower row; upstream menus, rendering and cache retained |
+| Session titles | =agent-shell--session-title= | Saved labels take precedence in a wider title column |
+| Agent requests | =agent-shell--send-request= | Dev pagination preserved; skill requests retain attachments |
+| OpenCode session list | =agent-shell--list-sessions= | Child filtering only after complete lookup; failure retains full list |
+| Session picker | =agent-shell--prompt-select-session=, =agent-shell--apply-session-choices= | Selected directory, temporary keys and visible hints preserved |
+| Allowed modes | =agent-shell--get-available-modes= | Do not accidentally offer =bypassPermissions= |
+| Recall resume | =agent-recall-resume= | One row per session, using its newest transcript |
+
+The three picker wrappers preserve directory selection, add temporary minibuffer
+keys, and show their hints. Keep their installation order in the package wiring.
+Naming and skill helpers now use the public =agent-shell-shell-buffer= API;
+the remaining internal integrations await tested public replacements.
+
+The 2026-11-23 review used agent-shell 0.98.4, OpenCode 2.1.3 and Wise plugin
+3.3.1. Native file completion now supplies immediate suggestions and waits for
+committed candidates. Its exit function still does not handle directory
+completion and nested basename replacement like this setup does, so that part
+of the advice remains. Native acp.el permits an omitted listing directory, but
+agent-shell still passes its current directory; the Dev picker clears it and
+retains pagination. The new callable session strategy does not replace Dev
+filtering, custom labels or picker actions.
+
+Wise's =enabledMcpServers= option replaces the old local enablement loop.
+The local MCP plugin now only supplies the existing GitHub CLI credential to
+the exact Wise GitHub endpoint. Sonnet model metadata comes from Wise's plugin;
+personal thinking defaults remain in the OpenCode config. Unreferenced
+=opus-compat=, =opus-gateway-compat= and =sonnet-compat= directories, plus old
+config backups, were moved to
+=~/.config/opencode/archive/20261123-135555-cleanup/=. Nothing was deleted.
+
+The skill-command bridge still needs its prompt marker. In OpenCode 2.1.3,
+[[https://github.com/anomalyco/opencode/blob/v2.1.3/packages/cli/src/acp/turn.ts][ACP's command path]] omits the prepared input ID while the normal prompt path
+preserves it. The plugin now listens for =skill.updated= instead of polling
+every five seconds. Changes are processed serially; only changed metadata
+reloads commands. Unit tests cover in-flight updates, reload failure and unload.
+A disposable-location live check covers skill discovery, metadata edits and
+removal without requesting a model turn.
+
+* Verify changes safely
+
+1. Run [[file:../tests/README.md][the isolated regression suite]].
+2. Check the affected binding in running Doom, in Evil normal state.
+3. Check code buffers, shells and viewports where relevant, including the
+   provider selected and error paths, not just the key's function name.
+4. Keep calendar tests disposable. Any separately approved live check uses
+   the guarded integration controls, not raw org-gcal commands.
+
+Do not load the full live config merely to check syntax: startup wiring enables
+sync modes, installs timers and loads private integrations. Module tests do not
+need those effects. A fresh full-GUI startup remains a separate manual check.
+
+* Agent troubleshooting
+
+** Defaults and switching
+
+OpenCode is the default. The Claude Dev command binds its preference locally;
+changing the global preference must not redirect it. Temporary and worktree
+commands explicitly select OpenCode.
+
+=SPC l b= opens the picker. =SPC l l= excludes the current logical session,
+including its viewport, when choosing the last-used shell. Otherwise it selects
+itself and appears to do nothing. With no other shell, report that instead of
+creating one.
+
+** MCP connectivity
+
+If MCP status still reports =ENOTFOUND= after ZTNA connects, check DNS and HTTPS
+before changing URLs or signing in again. The 2026-11-23 failure was an earlier
+connection error retained by OpenCode; explicitly reconnecting the failed
+servers recovered them without a restart. Use =/mcps= to reconnect each server.
+
+When scripting location-scoped API checks on OpenCode 2.1.3, put
+=location[directory]= in the URL query for raw method/path calls. =--param= is
+handled for operation IDs but ignored by raw method/path calls in that version.
+Verify the returned location, not just the status. The budget reader and its
+tests use the encoded URL query too.
+
+Lightdash uses the normal 30-second catalog timeout. Its separate execution
+timeout remains 30 minutes for queries. Do not increase the catalog timeout
+to accommodate a long-running query.
+
+** Contextual writing styles
+
+ISO and Simple English skills are available for automatic selection. Their
+descriptions and the shared =CLAUDE.md= distinguish the reader's task:
+
+- =iso-24495=: general prose, Slack messages, routine PR summaries and comments.
+- =simple-english=: operational instructions, runbooks and troubleshooting;
+  Plain mode by default, Strict only on an explicit STE/compliance request.
+- Numbered ISO family: substantial technical explanations (part 3), legal text
+  (part 2), document design (part 5) and organisational programmes (part 4).
+  Part 1 supplies this family's base. Code guidance stays scoped to requested
+  code work. The separate text-audit skill remains explicit-only.
+
+=developer-documentation= supplies the research, document type and verification
+workflow alongside the chosen writing style. Do not stack competing styles or
+apply a drafting style to unrelated progress updates. Preserve uncertainty,
+recommendations versus obligations and the destination's formatting.
+
+Slash commands and =C-c i= picker entries remain available. Brag skills and
+=do-i-understand= retain their existing activation behavior. The metadata checks
+verify availability and routing hints, not a guarantee of model skill selection.
+
+Run =node --test ~/.config/opencode/tests/cleanup.test.mjs= to verify the
+native skill metadata, advertised commands, unchanged model choices and
+Lightdash timeouts. This check makes no model requests or remote mutations.
+
+** Approval boundaries
+
+The global OpenCode policy leaves routine local work and requested normal
+pushes, merges, publication, messages and remote updates automatic. It adds
+narrow ask rules for common force-push and remote-deletion forms, rather than
+blanket approval rules for GitHub, Atlassian, Slack or Lightdash writes.
+The TUI uses =session.permissions: prompt= so it honors approval requests.
+Agent-shell uses ACP permission requests, not this TUI setting. Existing
+Plan/Explore editing restrictions and Wise credential protections remain.
+
+The shell checks cover =git push= with =--force*= (including force-with-lease),
+=-f=, a leading =+= refspec, =--mirror=, =--delete=, =-d=, =--prune= or an
+empty-source =:ref= refspec. Remote deletion checks cover =gh repo delete=,
+=gh issue delete=, =gh release delete=, explicit uppercase =DELETE= method
+arguments to =gh api= or =curl=, =github_delete_*=, =lightdash_delete_*= and
+=atlassian_executeDestructive=. Local branch deletion remains automatic.
+
+Patterns use spaces around short flags and HTTP method arguments so branch
+names ending in =-f= or =-d=, search terms and URLs containing =DELETE= do not
+ask. The two HTTP argument forms (separate and attached) are listed explicitly
+because OpenCode's wildcards are not regular expressions.
+
+These are best-effort approval guardrails, not a sandbox. Scripts, aliases,
+combined or quoted options, unusual whitespace, other =gh= deletion families,
+API request bodies and mixed-purpose MCP tools can escape these patterns.
+These text patterns can also match command-like text inside arguments.
+MCP rules match tool names, not their arguments.
+The shared instructions also require approval before production changes and
+forbid bypassing approval through another route. No runtime production-specific
+rules are configured yet: actual tools and production identifiers must be
+selected first. A request to draft or review does not authorize publication.
+
+Choose Allow once for a guarded action. Allow always saves a project-specific
+exception and can suppress later prompts. No saved exceptions were present
+when the minimal policy was installed. The previous broad policy is backed up
+under =~/.config/opencode/archive/20261123-145028-before-minimal-permissions/=.
+
+Run =node --test ~/.config/opencode/tests/permissions.test.mjs= to verify the
+policy with OpenCode's native permission evaluator. It creates an empty local
+fixture session, checks allow/ask/deny decisions (including false-positive
+regressions), rejects pending fixture requests, then deletes that session.
+These direct resource checks do not exercise shell parsing. The TUI setting
+is checked too.
+
+Optional: prefix the test command with =OPENCODE_SCANNER_CHECK=1= to also
+download the matching OpenCode release's dependency-free portable scanner
+source from GitHub, run it as pure code, and evaluate its emitted resources
+for compound commands. This is not the compiled tree-sitter scanner or a full
+shell-tool integration test. Neither check executes represented shell payloads,
+models or remote mutations. The first-pass cleanup backup is under
+=~/.config/opencode/archive/20261130-131230-before-cleanup-pass1/=.
+
+** Notifications
+
+- This setup was tested with =terminal-notifier= 3.x. Earlier 2.x used the
+  removed =NSUserNotification= API.
+- Do not add =-sender= or =-appIcon= without rechecking ownership and clicks.
+- =-execute= uses a bare script path. The target buffer travels through a file,
+  not an interpolated shell command. Banners share one replacement group.
+- =Blow= is an installed sound name; arbitrary names may not exist.
+- After a Homebrew upgrade, a changed Cellar path can break notification
+  authorization. Check =terminal-notifier -diagnose=; the new application
+  path may need registration with =lsregister -f=.
+- Event subscriptions capture the shell at creation. Loading new definitions
+  does not replace callbacks in existing subscriptions.
+
+** Labels and deletion
+
+Provider stores, transcripts, the transcript index and labels are separate.
+A provider session can exist without a transcript. OpenCode deletion uses
+its CLI, not direct SQLite modification. Failure must preserve local records
+and must not report success. Open sessions remain protected.
+
+Resuming creates new transcripts. Group by session id, taking the newest.
+=agent-recall--index-ensure= loads the cached index; intentional reindexing
+scans disk. Session tracking is installed explicitly.
+
+The title command uses GPT-6 Luna at =low= effort because the workspace rejected
+=#none=. =--title= avoids a second automatic naming request, and JSON text
+events avoid treating banners as titles. A twenty-second timeout covers a
+stopped service; check OpenCode service health before changing authentication.
+
+Claude's fallback uses =--no-session-persistence= to avoid title-only sessions
+in the normal picker. Labels run in a dedicated directory. Context includes
+user prompts and beginning/middle/later transcript samples, not just recent
+tool output. Picker candidates update on the next open; deletion closes it.
+
+** Monthly budgets
+
+The monthly figures are a Wise plugin RPC, not ACP's new =usage-update= event.
+=my-agent-budget.el= uses the CLI's service discovery and authentication, scoped
+to the shell directory. It does not read credentials itself or hard-code a
+server port. Both shell and existing viewport headers are refreshed when data
+arrives. One in-flight lookup per shell and a fifteen-second deadline keep
+polling bounded; failures hide old figures rather than presenting them as fresh.
+
+The adapter adds =:status= to the upstream header model before rendering, rather
+than replacing the SVG renderer. Review that integration when agent-shell
+changes its header model. SVG status uses one face, so the whole monthly summary
+reflects the highest budget threshold. Test both text and graphical headers.
+
+If figures are absent, run =opencode plugin list= from the relevant directory
+and confirm Wise plugin 3.3.1 or newer. =M-x my/agent-shell-budget-refresh= retries
+without restarting the agent. No budget popup or model turn is required.
+
+* Editor and appearance rationale
+
+Everforest's directory is explicitly added to =custom-theme-load-path=.
+Contrast and palette live under =~/.config/everforest/=. Face adjustments keep
+selection, agent table stripes and header hover visible in Solaire buffers;
+Magit uses tinted additions/removals, and code blocks contrast with their page.
+Only the newly loaded theme receives the generated palette overrides.
+
+Maple Mono NF is the main/symbol font and Noto Emoji is the fallback. Org
+Modern's heading glyphs are chosen from Maple's coverage. Check replacements
+with =internal-char-font=, not only =char-displayable-p=.
+
+Interactive fish and POSIX command execution are intentionally separate.
+Do not set =shell-file-name= to fish: generated assignments, compilation and
+TRAMP can depend on POSIX syntax. PATH import uses interactive login fish for nvm.
+
+Java keys cover both classic and tree-sitter modes. Old DAP test keys await
+the dape integration. IntelliJ's reverse External Tool configuration is outside
+the repository; it invokes =~/.local/bin/emacs-open= with file, line and column.
+
+* Retired experiments
+
+These are historical decisions, not installation instructions. The current
+feature set is defined by =init.el= and =packages.el=.
+
+| Experiment | Why it was not retained |
+|------------+-------------------------|
+| permission-transient | Replaced permission handling without the expected event |
+| knockknock | Posframe notifications did not reach Notification Center |
+| agent-shell-hud | Needed xwidgets unavailable in this Emacs build |
+| agent-shell-sidebar | Pinned to an old agent-shell version |
+| agent-shell-org-transcript | Added org-roam integration not used here |
+| agent-review | Stale integration |
+| agent-shell-workspace | Ordinary buffer management is sufficient |
+| agent-shell-queue | Queueing is already built into agent-shell |
+| macext | Only its notifications were wanted |
+| agent-shell-pet | Tried and removed |
+| agent-shell-hq | Not used; ordinary buffer management and direct naming suffice |

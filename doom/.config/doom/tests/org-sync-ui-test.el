@@ -23,9 +23,9 @@
   (my/sync-ui-test-state
     (setq major-mode 'org-agenda-mode my/org-calendar-auto-status "needs attention")
     (let* ((text (my/org-sync-ui-render))
-           (calendar-map (get-text-property (string-match "Cal" text) 'local-map text))
+           (calendar-map (get-text-property (string-match "Personal" text) 'local-map text))
            opened)
-      (should (string-match-p (regexp-quote "[Cal !]") text))
+      (should (string-match-p (regexp-quote "[Personal !]") text))
       (should-not (string-match-p "Tasks" text))
       (cl-letf (((symbol-function 'my/org-sync-open) (lambda (kind) (push kind opened))))
         (funcall (lookup-key calendar-map [mode-line mouse-1]) nil))
@@ -35,13 +35,13 @@
   (my/sync-ui-test-state
     (should-not (my/org-sync-ui-render))
     (setq my/org-calendar-auto-status "needs login")
-    (should (string-match-p "Cal" (my/org-sync-ui-render)))
+    (should (string-match-p "Personal" (my/org-sync-ui-render)))
     (setq my/org-calendar-auto-status "up to date")
     (should-not (my/org-sync-ui-render))
     (setq major-mode 'org-agenda-mode)
-    (should (string-match-p "Cal ✓" (my/org-sync-ui-render)))
+    (should (string-match-p "Personal ✓" (my/org-sync-ui-render)))
     (setq my/org-calendar-auto-mode nil)
-    (should (string-match-p "Cal Ⅱ" (my/org-sync-ui-render)))))
+    (should (string-match-p "Personal Ⅱ" (my/org-sync-ui-render)))))
 
 (ert-deftest my/sync-ui-distinguishes-syncing-unsaved-queued-and-retrying ()
   (my/sync-ui-test-state
@@ -175,7 +175,7 @@
             (my/org-calendar-auto-review)
             (with-current-buffer "*Personal Calendar Sync*"
               (should (string-match-p "Approve entire series" (buffer-string)))
-              (should (string-match-p "Integrations (SPC n i)" (buffer-string)))
+              (should (string-match-p "Integrations (SPC n I)" (buffer-string)))
               (should-not (string-match-p "SPC n g s" (buffer-string)))))
         (when (get-buffer "*Personal Calendar Sync*") (kill-buffer "*Personal Calendar Sync*"))))))
 

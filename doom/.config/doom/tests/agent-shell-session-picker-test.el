@@ -11,15 +11,8 @@
 ;; Filesystem mocks must not affect Emacs while it compiles mock trampolines.
 (setq native-comp-enable-subr-trampolines nil)
 
-;; Load only the integration helpers, without starting Doom or any agents.
-(with-temp-buffer
-  (insert-file-contents
-   (expand-file-name "../config.org" (file-name-directory load-file-name)))
-  (goto-char (point-min))
-  (while (re-search-forward
-          "^(defun my/agent-shell-\\(?:-dev-\\|-directory-in-dev-p\\|-opencode-\\(?:dev-root-sessions\\|root-session-ids\\)\\|start-in-directory\\|.*repository\\)" nil t)
-    (goto-char (match-beginning 0))
-    (eval (read (current-buffer)) t)))
+(add-to-list 'load-path (expand-file-name "../lisp" (file-name-directory load-file-name)))
+(require 'my-agent-shell)
 
 (defvar agent-shell-cwd-function nil)
 (defvar projectile-known-projects nil)

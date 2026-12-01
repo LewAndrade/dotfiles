@@ -120,7 +120,7 @@
            (tooltip (concat "Personal calendar: " (nth 4 spec)
                             (when my/org-calendar-auto--last-error
                               (concat "\n" my/org-calendar-auto--last-error))
-                            "\nSPC n i: Integrations\nLeft-click: Calendar details\nRight-click: Calendar controls")))
+                            "\nSPC n I: Integrations\nLeft-click: Calendar details\nRight-click: Calendar controls")))
       (propertize (concat " " (my/org-calendar-status-icon spec) " ")
                   'help-echo tooltip 'mouse-face 'mode-line-highlight
                   'local-map my/org-calendar-status-map))))

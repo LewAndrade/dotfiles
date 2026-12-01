@@ -1,0 +1,93 @@
+;;; markdown-test.el --- Markdown editing setup -*- lexical-binding: t; -*-
+(require 'ert)
+(defconst my/markdown-test-root
+  (expand-file-name ".." (file-name-directory load-file-name)))
+
+(defun my/markdown-test-file (name)
+  (with-temp-buffer
+    (insert-file-contents (expand-file-name name my/markdown-test-root))
+    (buffer-string)))
+
+(ert-deftest my/markdown-files-open-in-the-tree-sitter-mode-with-appear ()
+  (let ((config (my/markdown-test-file "config.org")))
+    (should (string-match-p "(use-package! markdown-ts-mode" config))
+    (should (string-search ":mode (\"" config))
+    (should (string-search ". markdown-ts-mode))" config))
+    (should (string-match-p "(markdown-ts-mode \\. markdown-ts-appear-mode)" config))))
+
+(ert-deftest my/markdown-appear-package-is-declared ()
+  (should (string-match-p "(package! markdown-ts-appear)"
+                          (my/markdown-test-file "packages.el"))))
+
+(ert-deftest my/markdown-heading-faces-cover-every-tree-sitter-level ()
+  (let ((appearance (my/markdown-test-file "lisp/my-appearance.el")))
+    (dolist (level '(1 2 3 4 5 6))
+      (should (string-match-p (format "markdown-ts-heading-%d :height" level) appearance)))))
+
+(ert-deftest my/markdown-view-toggle-leaves-the-buffer-editable ()
+  (let ((grammars (expand-file-name "~/.config/emacs/.local/etc/tree-sitter")))
+    (when (file-directory-p grammars)
+      (add-to-list 'treesit-extra-load-path grammars)))
+  (skip-unless (and (require 'markdown-ts-mode nil t)
+                    (treesit-language-available-p 'markdown)
+                    (treesit-language-available-p 'markdown-inline)))
+  (with-temp-buffer
+    (insert "# Title\n")
+    (let ((toggle (with-temp-buffer
+                    (insert-file-contents (expand-file-name "config.org" my/markdown-test-root))
+                    (search-forward "(defun dt/toggle-markdown-view-mode")
+                    (goto-char (match-beginning 0))
+                    (read (current-buffer)))))
+      (eval toggle t)
+      (markdown-ts-mode)
+      (dt/toggle-markdown-view-mode)
+      (should (eq major-mode 'markdown-ts-view-mode))
+      (should buffer-read-only)
+      (dt/toggle-markdown-view-mode)
+      (should (eq major-mode 'markdown-ts-mode))
+      (should-not buffer-read-only))))
+
+(ert-deftest my/markdown-math-and-mermaid-previews-are-configured ()
+  (let ((config (my/markdown-test-file "config.org")))
+    (should (string-match-p "(package! mathjax)" (my/markdown-test-file "packages.el")))
+    (should (string-search "markdown-ts-appear-enable-math-preview t" config))
+    (should (string-search "(\"mermaid\" . my/markdown-render-mermaid)" config))))
+
+(ert-deftest my/markdown-localleader-bindings-are-real-commands ()
+  (require 'markdown-ts-mode)
+  (require 'markdown-ts-mode-x)
+  (require 'markdown-ts-appear)
+  (let ((config (my/markdown-test-file "config.org")) commands)
+    (with-temp-buffer
+      (insert config)
+      (goto-char (point-min))
+      (search-forward "(map! :after markdown-ts-mode")
+      (goto-char (match-beginning 0))
+      (let ((form (read (current-buffer))))
+        (cl-labels ((walk (x)
+                      (cond ((and (consp x) (eq (car x) 'function)
+                                  (string-prefix-p "markdown-ts-" (symbol-name (cadr x))))
+                             (push (cadr x) commands))
+                            ((consp x) (walk (car x)) (walk (cdr x))))))
+          (walk form))))
+    (should (> (length commands) 20))
+    (dolist (command commands)
+      (should (commandp command)))))
+
+(defvar my/markdown-chrome)
+
+(ert-deftest my/markdown-mermaid-renderer-passes-chrome-to-mmdc ()
+  (let ((config (my/markdown-test-file "config.org")) seen)
+    (with-temp-buffer
+      (insert config)
+      (goto-char (point-min))
+      (search-forward "(defun my/markdown-render-mermaid")
+      (goto-char (match-beginning 0))
+      (let ((my/markdown-chrome "/bin/sh"))
+        (eval (read (current-buffer)) t)
+        (cl-letf (((symbol-function 'markdown-ts-appear-diagram-mmdc)
+                   (lambda (&rest _)
+                     (setq seen (seq-find (lambda (s) (string-prefix-p "PUPPETEER_" s))
+                                          process-environment)))))
+          (my/markdown-render-mermaid "mermaid" "graph TD; A-->B" "default" #'ignore))))
+    (should (equal seen "PUPPETEER_EXECUTABLE_PATH=/bin/sh"))))

@@ -42,14 +42,14 @@
 (defvar my/org-calendar-auto--remote-table nil)
 (defvar my/org-calendar-auto--local-table nil)
 (defconst my/org-calendar-auto-series-approval-message
-  "Series changes need approval in Integrations (SPC n i), Calendar Details")
+  "Series changes need approval in Integrations (SPC n I), Calendar Details")
 
 (defun my/org-calendar-auto--status (status)
   "Set the quiet modeline STATUS, without repeated notifications."
   (let ((previous my/org-calendar-auto-status))
     (setq my/org-calendar-auto-status status)
     (when (and (equal status "needs attention") (not (equal previous status)))
-      (message "Personal calendar needs attention; SPC n i opens Integrations")))
+      (message "Personal calendar needs attention; SPC n I opens Integrations")))
   (force-mode-line-update t))
 
 (defun my/org-calendar-auto--record-error (problem stage)
@@ -709,7 +709,7 @@ Keep the old identity and conflict snapshot for local recovery history."
                     (unless (and (equal expected-id (plist-get current :id))
                                  (equal expected-hash (plist-get current :hash))
                                  (equal expected-conflict (plist-get current :conflict)))
-                      (user-error "Event changed; reopen Calendar Details in Integrations (SPC n i) before choosing restoration"))
+                      (user-error "Event changed; reopen Calendar Details in Integrations (SPC n I) before choosing restoration"))
                     (when (or (equal (alist-get 'status (plist-get current :payload)) "cancelled")
                               (org-entry-get nil "GCAL_AUTO_SERIES"))
                       (user-error "Only active events or whole series can be recreated here"))
@@ -841,7 +841,7 @@ SCOPE explains whether choices affect one event, one occurrence, or a series."
             (insert "Saved events sync automatically. CANCELLED cancels on Google.\n"
                     (if my/org-calendar-keychain-enabled
                         "Keychain unlock is enabled; background refresh doesn't need a passphrase.\n"
-                      "Integrations (SPC n i) offers Keychain setup or sign-in for this session.\n")
+                      "Integrations (SPC n I) offers Keychain setup or sign-in for this session.\n")
                     "Use Cancel sign-in in Integrations to cancel a pending login.\n\n")))
         (when my/org-calendar-auto--last-error (insert my/org-calendar-auto--last-error "\n\n"))
         (dolist (error-text errors) (insert error-text "\n"))
@@ -889,7 +889,7 @@ SCOPE explains whether choices affect one event, one occurrence, or a series."
 
 (defun my/org-calendar-auto--manual-fetch (original &rest args)
   (if my/org-calendar-auto-mode
-      (progn (my/org-calendar-auto--schedule) (message "Calendar sync queued; SPC n i opens Integrations"))
+      (progn (my/org-calendar-auto--schedule) (message "Calendar sync queued; SPC n I opens Integrations"))
     (apply original args)))
 
 (defun my/org-calendar-auto--manual-publish (original &rest args)

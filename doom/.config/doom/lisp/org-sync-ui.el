@@ -28,6 +28,10 @@
 (declare-function my/org-calendar-keychain-disable "org-calendar-keychain" ())
 (declare-function my/org-calendar-status-context-p "org-calendar-status" ())
 (declare-function evil-set-initial-state "evil-core" (mode state))
+(declare-function my/org-work-sync-open "org-work-sync-ui" (&optional kind))
+(declare-function my/org-work-sync-authorize "org-work-sync-ui" ())
+(declare-function my/org-work-sync--sync "org-work-sync-ui" (kind))
+(declare-function my/org-work-sync--pause "org-work-sync-ui" (kind))
 
 (defconst my/org-sync-ui--buffer "*Personal Sync*")
 (defconst my/org-sync-ui--modeline '(:eval (my/org-sync-ui-render)))
@@ -46,7 +50,7 @@
     (and (process-live-p process)
          (string-prefix-p "org-calendar-" (process-name process)))))
 
-(defun my/org-sync-ui--snapshot (kind)
+(defun my/org-sync-ui--personal-snapshot (kind)
   "Read KIND's status without starting sync, loading settings, or opening files."
   (let* ((name "Calendar")
          (configured (bound-and-true-p my/org-calendar-auto--file))
@@ -83,7 +87,7 @@
                              (paused "Paused" "Ⅱ" shadow)
                              (unloaded "Not started" "?" shadow)
                              (unconfigured "Not configured" "?" shadow)))))
-    (list :kind kind :name name :short "Cal"
+    (list :kind kind :name name :short "Personal"
           :configured configured :enabled enabled :state state
           :label (nth 1 spec) :symbol (nth 2 spec) :face (nth 3 spec)
           :authorizing authorizing :error error-text
@@ -110,6 +114,11 @@
           :attempt (bound-and-true-p my/org-calendar-auto--last-run)
           :success (bound-and-true-p my/org-calendar-auto--last-success))))
 
+(defun my/org-sync-ui--snapshot (kind)
+  (if (and (memq kind '(work wise)) (fboundp 'my/org-work-sync--snapshot))
+      (my/org-work-sync--snapshot kind)
+    (my/org-sync-ui--personal-snapshot kind)))
+
 (defun my/org-sync-ui--time (time)
   (if (and (numberp time) (> time 0))
       (format-time-string "%d %b %H:%M:%S" (seconds-to-time time))
@@ -118,12 +127,13 @@
 (defun my/org-sync-ui--tooltip (kind)
   (let ((info (my/org-sync-ui--snapshot kind)))
     (propertize
-     (format "Personal %s: %s\n%s\nLast successful sync: %s\n%s\nClick: details and controls. Right-click: quick actions."
+     (format "%s %s: %s\n%s\nLast successful sync: %s\n%s\nClick: details and controls. Right-click: quick actions."
+             (if (memq kind '(work wise)) "Work" "Personal")
              (plist-get info :name) (plist-get info :label) (plist-get info :reason)
              (my/org-sync-ui--time (plist-get info :success))
              (if (eq (plist-get info :state) 'retrying)
                  "Another attempt will run automatically."
-               "SPC n i opens Integrations."))
+                (if (memq kind '(work wise)) "SPC n i opens Work sync." "SPC n I opens Personal sync.")))
      'my/org-sync-tooltip t)))
 
 (defun my/org-sync-ui--show-help (help)
@@ -175,7 +185,7 @@
      'local-map map 'mouse-face 'mode-line-highlight
      'help-echo (lambda (_window _object _position) (my/org-sync-ui--tooltip kind)))))
 
-(defun my/org-sync-ui-render ()
+(defun my/org-sync-ui--personal-render ()
   "Render the named, clickable Calendar badge in the modeline."
   (let* ((calendar (my/org-sync-ui--snapshot 'calendar))
          (problem (memq (plist-get calendar :state) '(login error retrying))))
@@ -188,7 +198,12 @@
       (when (or problem (plist-get calendar :configured))
         (my/org-sync-ui--badge 'calendar)))))
 
-(defun my/org-sync-ui--issue-count (kind)
+(defun my/org-sync-ui-render ()
+  (let ((personal (my/org-sync-ui--personal-render))
+        (work (and (fboundp 'my/org-work-sync-badges) (my/org-work-sync-badges))))
+    (when (or personal (and work (not (string-empty-p work)))) (concat personal work))))
+
+(defun my/org-sync-ui--issue-count (_kind)
   "Count existing review items only when building the panel, not on redisplay."
   (let ((count (cl-count-if (lambda (job) (plist-get job :conflict))
                             (bound-and-true-p my/org-calendar-repeat--pending)))
@@ -206,7 +221,7 @@
                  (cl-incf count))) nil 'file)))))
     count))
 
-(defun my/org-sync-ui--act (action kind)
+(defun my/org-sync-ui--personal-act (action kind)
   "Perform one explicit ACTION for KIND using the existing guarded commands."
   (let ((info (my/org-sync-ui--snapshot kind)))
     (pcase action
@@ -232,6 +247,15 @@
       ('keychain (my/org-calendar-keychain-enable))
       ('keychain-forget (my/org-calendar-keychain-disable)))
     (my/org-sync-ui--changed)))
+
+(defun my/org-sync-ui--act (action kind)
+  (if (memq kind '(work wise))
+      (pcase action
+        ('sync (my/org-work-sync--sync kind))
+        ('pause (my/org-work-sync--pause kind))
+        ('authorize (my/org-work-sync-authorize))
+        ('details (my/org-work-sync-open kind)))
+    (my/org-sync-ui--personal-act action kind)))
 
 (defun my/org-sync-ui-sync ()
   "Sync the selected integration, never bypassing pause or conflict safeguards."
@@ -294,7 +318,7 @@
             (my/org-sync-ui--button "Forget unlock..." 'keychain-forget 'calendar)))
       (insert "Open your Org agenda to initialize Keychain settings."))
     (insert "\nThe unlock is shared; Google authorization stays separate.\n\n")
-    (insert (propertize "Personal only. Work stays local.\n" 'face 'shadow)
+    (insert (propertize "Personal calendar only. Work controls: SPC n i.\n" 'face 'shadow)
             "Opening this panel does not sync, save files, or start sign-in.\n")
     (goto-char (min position (point-max)))))
 
@@ -319,7 +343,7 @@
     map))
 
 (define-derived-mode my/org-sync-ui-mode special-mode "Personal Sync"
-  "Inspect the Personal Calendar integration; actions always require an explicit command."
+  "Inspect Personal Calendar; actions require an explicit command."
   (setq-local truncate-lines nil))
 
 (defun my/org-sync-ui-fit-window (window)
@@ -329,7 +353,7 @@
     (fit-window-to-buffer window maximum (min 10 maximum))))
 
 ;;;###autoload
-(defun my/org-sync-open (&optional kind)
+(defun my/org-sync-ui--personal-open (&optional kind)
   "Open shared Integrations, focusing KIND (Calendar by default)."
   (interactive)
   (when (fboundp 'evil-set-initial-state)
@@ -342,18 +366,25 @@
                            (side . bottom) (slot . 0)
                            (window-height . my/org-sync-ui-fit-window)))))
 
+(defun my/org-sync-open (&optional kind)
+  "Open the selected source's controls, without syncing."
+  (interactive)
+  (if (memq kind '(work wise)) (my/org-work-sync-open kind)
+    (my/org-sync-ui--personal-open kind)))
+
 (defun my/org-sync-ui-menu (kind &optional event)
   "Show KIND's status and direct actions, with no nested More submenu."
   (my/org-sync-ui--select-origin event)
   (let* ((info (my/org-sync-ui--snapshot kind))
-         (map (make-sparse-keymap (concat "Personal " (plist-get info :name))))
+          (map (make-sparse-keymap (concat (if (memq kind '(work wise)) "Work " "Personal ") (plist-get info :name))))
          (configured (plist-get info :configured)))
-    (dolist (item `((keychain "Keychain setup" keychain t)
+     (dolist (item `((keychain "Keychain setup" keychain ,(not (memq kind '(work wise))))
                     (details "Details / review issues" details ,configured)
                     (pause ,(if (plist-get info :enabled) "Pause" "Resume") pause ,configured)
-                    (authorize "Authorize" authorize
-                               ,(not (and (bound-and-true-p my/org-calendar-login-process)
-                                          (process-live-p my/org-calendar-login-process))))
+                     (authorize "Authorize" authorize
+                                ,(or (memq kind '(work wise))
+                                     (not (and (bound-and-true-p my/org-calendar-login-process)
+                                               (process-live-p my/org-calendar-login-process)))))
                     (sync "Sync now" sync ,(and configured (plist-get info :enabled)))))
       (let ((action (nth 2 item)))
         (define-key map (vector (car item))

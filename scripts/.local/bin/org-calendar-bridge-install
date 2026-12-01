@@ -1,0 +1,22 @@
+#!/bin/sh
+# Build the Calendar app bridge without Google OAuth. Rebuilding this ad-hoc
+# signed app can require granting Calendar permission again.
+set -eu
+SOURCE="${1:-$HOME/.config/doom/lisp/org-calendar-bridge.swift}"
+APP="$HOME/.local/share/org-calendar-bridge/Org Calendar Bridge.app"
+mkdir -p "$APP/Contents/MacOS"
+cat > "$APP/Contents/Info.plist" <<'PLIST'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>com.lewandrade.org-calendar-bridge</string>
+<key>CFBundleName</key><string>Org Calendar Bridge</string>
+<key>CFBundleExecutable</key><string>org-calendar-bridge</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>LSUIElement</key><true/>
+<key>NSCalendarsFullAccessUsageDescription</key><string>Sync Org work tasks with the selected Org Tasks calendar. Other calendars are not modified.</string>
+</dict></plist>
+PLIST
+swiftc "$SOURCE" -o "$APP/Contents/MacOS/org-calendar-bridge"
+codesign --force --sign - --identifier com.lewandrade.org-calendar-bridge "$APP" >/dev/null
+printf '%s\n' "Built $APP"

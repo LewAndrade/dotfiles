@@ -16,9 +16,15 @@
 (package! olivetti)
 (package! org-timegrid
   :recipe (:host github :repo "Gleek/org-timegrid")
-  :pin "561b3b2f9ca2b7a148d4aa8d98f2943e79d059d3")
+  :pin "7fa9458a7e40050585b9b1ebe6633f5d4127aa2e")
 (package! treemacs-all-the-icons)
 (package! posframe)
+
+;; Reveals Markdown source at point, like `org-appear'. It extends the built-in
+;; `markdown-ts-mode', which needs Emacs 31 and the markdown grammars.
+(package! markdown-ts-appear)
+;; Math previews in Markdown. It bundles MathJax and only needs Node.js.
+(package! mathjax)
 
 ;; Doom's theme pack has no Everforest. This port builds on doom-themes, so it
 ;; inherits face support for vertico, corfu, lsp, vterm and the modeline.
@@ -38,13 +44,8 @@
 ;; can't find nvm-installed binaries like claude-agent-acp. This imports them.
 (package! exec-path-from-shell)
 
-;; Manages *live* shells only (project-grouped sidebar + posframe switcher with
-;; preview). Calls no private agent-shell functions, so it survives upstream
-;; churn. persp-mode and posframe are already provided by :ui workspaces above.
-(package! agent-shell-hq
-  :recipe (:host github :repo "SreenivasVRao/agent-shell-hq"))
 ;; Manages *past* sessions: ripgrep full-text search over transcripts, then
-;; resume. Complements hq rather than overlapping it -- hq cannot see history.
+;; resume. Live shells use ordinary buffer management.
 (package! agent-recall)
 
 ;; Not an agent: gptel ships zero tools, so it cannot read the repo or run

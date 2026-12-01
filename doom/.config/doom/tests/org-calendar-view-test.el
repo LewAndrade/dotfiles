@@ -4,6 +4,21 @@
   (load (expand-file-name "org-calendar-auto-test.el" (file-name-directory load-file-name)) nil t))
 (load (expand-file-name "../lisp/org-calendar-view.el" (file-name-directory load-file-name)) nil t)
 
+(ert-deftest my/calendar-week-colors-distinguish-five-sources ()
+  (let (colors)
+    (dolist (name '("work.org" "personal.org" "calendar-work.org" "calendar-personal.org" "calendar-wise.org"))
+      (with-temp-buffer
+        (org-mode) (setq buffer-file-name (expand-file-name name "/disposable/"))
+        (insert (if (equal name "personal.org") "#+category: Personal\n* Task\n" "#+category: Work\n* Task\n"))
+        (goto-char (point-min)) (re-search-forward "^\\* ") (beginning-of-line)
+        (let ((color (my/org-calendar-view--color (org-element-at-point))))
+          (should (stringp color)) (push color colors))))
+    (should (= 5 (length (delete-dups colors))))))
+
+(ert-deftest my/calendar-week-wise-meetings-refuse-editing ()
+  (let ((event (org-timegrid-event-create :id "wise" :title "Meeting" :start 1 :end 2 :source '(:read-only wise))))
+    (should-error (my/org-calendar-view--check-editable event) :type 'user-error)))
+
 ;; The workspace runs timers at once, which would add undo boundaries mid-edit.
 (defconst my/calendar-view-test-real-run-at-time (symbol-function 'run-at-time))
 

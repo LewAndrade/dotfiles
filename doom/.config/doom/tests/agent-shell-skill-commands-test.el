@@ -5,13 +5,8 @@
 (require 'seq)
 (require 'subr-x)
 
-(with-temp-buffer
-  (insert-file-contents
-   (expand-file-name "../config.org" (file-name-directory load-file-name)))
-  (goto-char (point-min))
-  (re-search-forward "^(defun my/agent-shell--opencode-skill-request")
-  (goto-char (match-beginning 0))
-  (eval (read (current-buffer)) t))
+(add-to-list 'load-path (expand-file-name "../lisp" (file-name-directory load-file-name)))
+(require 'my-agent-completion)
 
 (ert-deftest my/opencode-skill-command-uses-normal-prompt-path ()
   (dolist (vectorp '(nil t))

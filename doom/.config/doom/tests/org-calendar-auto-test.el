@@ -2,6 +2,7 @@
 (load (expand-file-name "org-workflow-test.el" (file-name-directory load-file-name)) nil t)
 (require 'org-gcal)
 (load (expand-file-name "../lisp/org-calendar-auto.el" (file-name-directory load-file-name)) nil t)
+(load (expand-file-name "org-calendar-background-test.el" (file-name-directory load-file-name)) nil t)
 
 (defvar my/calendar-test-server nil)
 (defvar my/calendar-test-calls nil)

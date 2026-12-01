@@ -1,4 +1,41 @@
-# Org workflow checks
+# Emacs configuration checks
+
+## Run the complete isolated suite
+
+From `doom/.config/doom`:
+
+```sh
+emacs -Q --batch -l tests/run.el
+```
+
+The runner adds this Emacs version's installed Doom packages to `load-path`.
+It loads each test suite once, including suites imported by the calendar tests.
+If the build directory is elsewhere, set `DOOM_TEST_BUILD_DIR` to it.
+It does not load your live Doom config, private settings, or live notes.
+
+Custom implementations now live in `lisp/my-*.el`; edit those directly. Only
+settings and startup wiring tangle from `config.org`. Agent and workflow tests
+load the modules normally instead of extracting functions from Org text.
+Structure checks require every Org source block to balance independently and
+prevent saving Org from overwriting the hand-maintained implementation modules.
+
+The baseline before the 2026-11-12 extraction had one failure:
+`my/calendar-view-refuses-unsafe-google-event-edits`. This is not a skipped
+test. It also fails intermittently in repeated post-extraction runs, with
+no calendar-logic change. The last complete run passed 371 of 372 checks;
+the new extraction, provider-selection and deletion checks passed. Investigate
+that calendar test separately rather than treating an occasional green run
+as proof of a fix.
+
+Agent checks include provider selection under the OpenCode default, explicit
+Claude launchers, shell/viewport switching, and failed-deletion preservation.
+`agent-shell-budget-test.el` also checks monthly-budget formatting, thresholds,
+RPC parsing, unavailable figures, process failures, timeouts, overlapping
+requests and polling cleanup. It uses fake processes, not live accounts.
+Check the effective bindings in running Doom too. A green isolated suite does
+not prove fresh GUI startup, native clicks, or live calendar authorization.
+
+## Org workflow checks
 
 Run these checks after changing capture, agenda layout, Calendar helpers,
 keybindings, or the notes-backup guard. They use disposable Org files, mocked
@@ -14,21 +51,21 @@ emacs -Q --batch -l tests/keybindings-test.el -f ert-run-tests-batch-and-exit
 ```
 
 These inspect the literate configuration without loading Doom. They check
-`SPC t u` for the theme toggle and agent-shell's `, n` for naming and `, f` for
-forking, removal of the uppercase aliases, and matching help text. Check the
+the OpenCode default, distinct last-shell and picker keys, temporary/worktree
+launchers, and local session commands. Check the
 effective bindings in a running Doom session too; these tests do not load its
 keymaps.
 
 ## Run the calendar and agenda suite
 
-Run from `doom/.config/doom` with Emacs 30.2 and this checkout's installed Doom
+Run from `doom/.config/doom` with Emacs 31.1 and this checkout's installed Doom
 packages. The command adds the existing Straight build directories to the load
 path without loading your live Doom config or private calendar settings.
-Update the `build-30.2` path if your installed Emacs version differs.
+Update the `build-31.1` path if your installed Emacs version differs.
 
 ```sh
 emacs -Q --batch \
-  --eval '(dolist (dir (directory-files (expand-file-name "~/.config/emacs/.local/straight/build-30.2") t "^[^.]")) (when (file-directory-p dir) (add-to-list (quote load-path) dir)))' \
+  --eval '(dolist (dir (directory-files (expand-file-name "~/.config/emacs/.local/straight/build-31.1") t "^[^.]")) (when (file-directory-p dir) (add-to-list (quote load-path) dir)))' \
   --eval '(progn (require (quote org-super-agenda)) (org-super-agenda-mode 1) (require (quote org-modern)) (add-hook (quote org-agenda-finalize-hook) (function org-modern-agenda)))' \
   -l tests/org-calendar-repeat-test.el \
   -l tests/org-sync-ui-test.el \
@@ -96,6 +133,18 @@ hover placement, and the panel's single-key actions. Batch tests do not prove
 native mouse behavior, GUI placement, or startup behavior in the full Doom UI.
 
 ## Limits and live checks
+
+The macOS Org Tasks bridge has separate suites, `org-work-calendar-test.el` and
+`org-work-sync-ui-test.el`. Run them together for work controls, cached badges,
+read-only imports, repeaters and conflict handling. They never use live calendars.
+It checks reconciliation, ranges, conflict resolution and write guards without
+calendar access. See [Work tasks in Calendar](../org-work-calendar.md) for its
+setup, limits and manual live checks.
+
+`org-availability-preview-test.el` checks the local-only busy-block preview:
+generic titles, timing, source filtering, recurrence availability, unsaved-source
+handling, no network or writes, and refused mutation actions. It can run with the
+work suites. A rendered preview is not proof of Google free/busy behavior.
 
 Batch tests do not prove GUI placement, actual mouse clicks, Google permissions,
 restart resumption, or natural token expiry. GUI checks have confirmed the week
