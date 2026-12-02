@@ -35,6 +35,34 @@ requests and polling cleanup. It uses fake processes, not live accounts.
 Check the effective bindings in running Doom too. A green isolated suite does
 not prove fresh GUI startup, native clicks, or live calendar authorization.
 
+## Run the native session title checks
+
+From `doom/.config/doom`:
+
+```sh
+emacs -Q --batch \
+  -l tests/agent-shell-label-test.el \
+  -l tests/agent-shell-session-picker-test.el \
+  -l tests/agent-shell-session-delete-test.el \
+  -l tests/keybindings-test.el \
+  -f ert-run-tests-batch-and-exit
+```
+
+These checks use isolated metadata, fake API responses, and disposable processes.
+They cover regeneration, manual names, failures, unchanged titles, legacy-label
+preservation, title events, pagination, buffer/viewport names, and deletion order.
+They do not contact OpenCode or change real session titles.
+
+The 2026-12-02 live smoke test used a disposable OpenCode 2.4.3 session and
+isolated recall metadata. Native regeneration and manual naming synchronized
+the shell, viewport, ACP state, and recall. The test session was deleted.
+The API returned 204 without regenerating for `{"title":null}`. Sending
+`{"title":""}` triggered regeneration instead.
+
+The full run on that date passed 399 of 400 tests. The failure was
+`my/calendar-view-google-occurrences-use-cache-not-series-anchors`, which also
+failed with the backed-up session module. Investigate it separately from naming.
+
 ## Org workflow checks
 
 Run these checks after changing capture, agenda layout, Calendar helpers,

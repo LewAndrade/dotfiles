@@ -29,11 +29,11 @@
     (should-not (member "t d" form))
     (should (equal (my/keybinding-test-binding form "t t") '(function toggle-truncate-lines)))))
 
-(ert-deftest my/keybindings-agent-shell-name-and-fork-use-lowercase-without-aliases ()
+(ert-deftest my/keybindings-agent-shell-distinguishes-generated-and-manual-names ()
   (let ((form (my/keybinding-test-form "(map! :map agent-shell-mode-map\n        :localleader")))
     (should (equal (my/keybinding-test-binding form "n") '(function my/agent-shell-name-session)))
     (should (equal (my/keybinding-test-binding form "f") '(function agent-shell-fork)))
-    (should-not (my/keybinding-test-binding form "N"))
+    (should (equal (my/keybinding-test-binding form "N") '(function my/agent-shell-rename-session)))
     (should-not (my/keybinding-test-binding form "F"))
     (should (equal (my/keybinding-test-binding form "r") '(function agent-shell-reload)))
     (should (equal (my/keybinding-test-binding form "R") '(function agent-shell-restart)))))
@@ -42,7 +42,7 @@
   (with-temp-buffer
     (setq-local case-fold-search nil)
     (insert-file-contents my/keybinding-test-config)
-    (dolist (key '("SPC t D" ", N" ", F" "SPC l N"))
+    (dolist (key '("SPC t D" "C-u , n" ", F" "SPC l N"))
       (goto-char (point-min))
       (should-not (search-forward key nil t)))))
 

@@ -37,7 +37,7 @@ The behavior in the last column must survive removing or replacing a patch.
 | Shell submission | =comint-send-input= | Return agent shell to Evil normal state, not other modes |
 | Agent completion | =agent-shell--file-completion-at-point= | Outside-project directory completion and correctly quoted file mentions |
 | Budget header | =agent-shell--make-header-model= | Monthly budgets in the lower row; upstream menus, rendering and cache retained |
-| Session titles | =agent-shell--session-title= | Saved labels take precedence in a wider title column |
+| Session titles | =agent-shell--session-title=, =agent-shell--list-sessions=, =agent-recall-session-label= | Mirror native OpenCode titles, preserving legacy labels pending migration |
 | Agent requests | =agent-shell--send-request= | Dev pagination preserved; skill requests retain attachments |
 | OpenCode session list | =agent-shell--list-sessions= | Child filtering only after complete lookup; failure retains full list |
 | Session picker | =agent-shell--prompt-select-session=, =agent-shell--apply-session-choices= | Selected directory, temporary keys and visible hints preserved |
@@ -100,6 +100,26 @@ including its viewport, when choosing the last-used shell. Otherwise it selects
 itself and appears to do nothing. With no other shell, report that instead of
 creating one.
 
+** Dependencies and model defaults
+
+The unused V1 =@opencode-ai/plugin= 1.18.31 dependency, root =package.json=,
+=package-lock.json= and =node_modules/= were moved together to
+=~/.config/opencode/archive/20261201-165649-dependency-effort-cleanup/legacy-v1-dependencies/=.
+The two active local plugins use only Node built-ins and their own package
+manifests. No dependency was deleted; archived files are not active packages.
+
+Model-level defaults remain Sol high, Sonnet high and Opus medium. General
+and Orchestrator inherit their Claude model defaults instead of repeating the
+same effort in their model references. Their effort selector can show Default;
+the effective levels remain high and medium respectively. Existing sessions
+keep their stored model and variant selection.
+
+Build retains =Sol#high=: that variant adds reasoning-summary and encrypted
+reasoning metadata, not just effort. The Claude model-level adaptive-thinking
+settings also remain because they apply when no variant is selected. Do not
+move those settings to the whole provider: older Claude models need different
+thinking options. Selecting an ACP mode still does not select its model.
+
 ** MCP connectivity
 
 If MCP status still reports =ENOTFOUND= after ZTNA connects, check DNS and HTTPS
@@ -140,8 +160,9 @@ Slash commands and =C-c i= picker entries remain available. Brag skills and
 verify availability and routing hints, not a guarantee of model skill selection.
 
 Run =node --test ~/.config/opencode/tests/cleanup.test.mjs= to verify the
-native skill metadata, advertised commands, unchanged model choices and
-Lightdash timeouts. This check makes no model requests or remote mutations.
+native skill metadata, advertised commands, effective effort defaults,
+Lightdash timeouts and absence of the active V1 SDK dependency. This check makes
+no model requests or remote mutations.
 
 ** Approval boundaries
 
@@ -209,7 +230,7 @@ models or remote mutations. The first-pass cleanup backup is under
 - Event subscriptions capture the shell at creation. Loading new definitions
   does not replace callbacks in existing subscriptions.
 
-** Labels and deletion
+** Session titles and deletion
 
 Provider stores, transcripts, the transcript index and labels are separate.
 A provider session can exist without a transcript. OpenCode deletion uses
@@ -220,15 +241,45 @@ Resuming creates new transcripts. Group by session id, taking the newest.
 =agent-recall--index-ensure= loads the cached index; intentional reindexing
 scans disk. Session tracking is installed explicitly.
 
-The title command uses GPT-6 Luna at =low= effort because the workspace rejected
-=#none=. =--title= avoids a second automatic naming request, and JSON text
-events avoid treating banners as titles. A twenty-second timeout covers a
-stopped service; check OpenCode service health before changing authentication.
+OpenCode 2.4.3 stores the authoritative title. =, n= sends
+=PATCH /api/session/{sessionID}= with ={"title":""}=, then reads the stored
+title. In the live 2.4.3 test, JSON null returned 204 without regenerating.
+The empty string triggered regeneration. =, N= sends the name you enter instead.
+The configured title agent currently uses GPT-6 Luna at =low= effort. No extra naming session or Claude
+fallback runs. Native regeneration uses the original request and bounded recent
+conversation, not beginning/middle/later transcript samples.
 
-Claude's fallback uses =--no-session-persistence= to avoid title-only sessions
-in the normal picker. Labels run in a dedicated directory. Context includes
-user prompts and beginning/middle/later transcript samples, not just recent
-tool output. Picker candidates update on the next open; deletion closes it.
+Title events and ACP session lists update buffers, existing viewports and
+recall's =opencode-title= cache. Recall refreshes root-session titles before
+opening search, project browse or resume. Reads stop waiting after five seconds
+and recall can use cached names. Updates wait up to ninety seconds. A timeout
+stops only the CLI request, so the server might still finish generating a title.
+If a request fails or generation keeps the same title, local labels remain intact.
+Run =M-x my/agent-shell-refresh-titles= to refresh the native cache without a model request.
+
+On 2026-12-02, all 33 legacy OpenCode labels were migrated into native titles.
+This changed 32 native titles. One already matched. Each saved title was verified
+before its local =label= override was removed and archived as =legacy-label=.
+All 33 native titles, cached titles and recall names matched after migration.
+The 25 labels for other providers and their metadata were unchanged.
+
+The old systems differed because the custom generator saved a local label without
+updating OpenCode's separate title. New naming commands write only to OpenCode.
+Failed refreshes can temporarily leave a cached name visible, but do not generate
+an independent label. Any remaining legacy override still takes precedence until
+an explicit successful rename archives it.
+
+The migration backup, original native titles and verification results are under
+=~/.config/opencode/archive/20261202-150128-native-title-migration/=.
+The implementation backup remains under
+=~/.config/opencode/archive/20261202-143423-before-native-session-titles/=.
+
+=SPC l L= names root sessions with missing/default titles, excluding legacy labels.
+With a prefix, it regenerates all root-session titles. Both paths ask before model
+requests. Picker =C-c C-r= regenerates a title, or reads a name with a prefix.
+Picker candidates update on the next open. Deletion closes the picker and clears
+the naming cache only after provider deletion succeeds. Claude sessions keep
+their existing labels but no longer receive custom AI-generated names.
 
 ** Monthly budgets
 

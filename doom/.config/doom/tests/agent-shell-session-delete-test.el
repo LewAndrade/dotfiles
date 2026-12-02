@@ -21,7 +21,7 @@
                 (lambda (&rest _) '("fake-transcript.md")))
                ((symbol-function 'my/agent-shell--opencode-session-delete)
                 (lambda (&rest _) (push 'provider-delete actions) delete-success))
-               ((symbol-function 'agent-recall-metadata-put)
+               ((symbol-function 'agent-recall-metadata-merge)
                 (lambda (&rest _) (push 'label-clear actions)))
                ((symbol-function 'delete-file)
                 (lambda (&rest _) (push 'transcript-delete actions)))

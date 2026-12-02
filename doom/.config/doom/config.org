@@ -697,16 +697,20 @@ list available with a warning. Resuming retains the selected session's directory
 | =, q= / =, Q= / =, d= | Queue prompt / resume queue / remove queued prompt |
 | =, T= / =, y= / =, Y= | Transcript / copy session id / copy Markdown |
 | =, u= / =, g= | Usage / ACP logs |
-| =, n= / =, ?= | Name session / help menu |
+| =, n= / =, N= / =, ?= | Regenerate name / enter name / help menu |
 
 Localleader commands use Evil normal state. =, o= changes views of the same
 session; it does not switch sessions. =, != runs asynchronously and inserts a
 code block, or queues the output if no live prompt is available.
 
-Names are saved once per session and restored on resume. The naming command
-uses OpenCode's title agent with GPT-6 Luna at low effort; Claude Haiku remains
-the fallback after failure or a twenty-second timeout. Generated title sessions
-stay under =~/.cache/agent-shell-labels/=.
+OpenCode stores session names. Buffers, viewports and pickers mirror its title;
+recall caches titles for search and resume. =, n= regenerates the native title
+with OpenCode's configured title agent. =, N= lets you enter a name instead.
+No transcript sampling, extra naming session or Claude fallback is involved.
+Existing OpenCode labels were copied into native titles. Their old values remain
+archived in recall metadata, without an active local override.
+=SPC l L= generates missing root-session titles after confirmation; a prefix
+regenerates existing titles too. Custom AI naming is now OpenCode-only.
 
 Deletion refuses open sessions. For OpenCode, provider deletion must succeed
 before any label or transcript is removed. Picker =C-c C-r= renames a highlighted
@@ -757,7 +761,7 @@ No compatibility workaround was removed solely to shorten the file.
          :desc "resume a session"         "r" #'agent-recall-resume
          :desc "search transcripts"       "/" #'agent-recall-search
          :desc "browse by project"        "B" #'agent-recall-browse-project
-         :desc "label unnamed sessions"   "L" #'my/agent-shell-label-sessions
+         :desc "name OpenCode sessions"   "L" #'my/agent-shell-label-sessions
          :desc "delete a session"         "D" #'my/agent-shell-delete-sessions
          :desc "send region, or error"    "s" #'agent-shell-send-dwim
          :desc "send this file"           "f" #'agent-shell-send-file
@@ -773,6 +777,7 @@ No compatibility workaround was removed solely to shorten the file.
   (advice-add 'agent-shell--session-title :override #'my/agent-shell-session-title)
   (advice-add 'agent-shell--send-request :around #'my/agent-shell--dev-list-request)
   (advice-add 'agent-shell--list-sessions :around #'my/agent-shell--opencode-dev-root-sessions)
+  (advice-add 'agent-shell--list-sessions :around #'my/agent-shell--cache-session-titles)
   (advice-add 'agent-shell--send-request :around #'my/agent-shell--opencode-skill-request)
   (advice-add 'agent-shell--prompt-select-session :around #'my/agent-shell--dev-select-session)
   (advice-add 'agent-shell--apply-session-choices :filter-return #'my/agent-shell--capture-picker-choices)
@@ -783,7 +788,7 @@ No compatibility workaround was removed solely to shorten the file.
   (advice-add 'agent-shell--get-available-modes :filter-return #'my/agent-shell-drop-bypass-mode)
   (add-hook 'agent-shell-mode-hook #'my/agent-shell-claim-perspective)
   (add-hook 'agent-shell-mode-hook #'my/agent-shell-enable-notifications)
-  (add-hook 'agent-shell-mode-hook #'my/agent-shell-restore-label)
+  (add-hook 'agent-shell-mode-hook #'my/agent-shell-enable-titles)
   (add-hook 'agent-shell-mode-hook #'my/agent-shell-enable-budgets)
   (add-hook 'agent-shell-prompt-queue-setup-minibuffer-functions #'my/agent-shell-skill-minibuffer-key)
   (define-key agent-shell-mode-map (kbd "C-c i") #'my/agent-shell-insert-skill)
@@ -797,7 +802,6 @@ No compatibility workaround was removed solely to shorten the file.
         :n "gq" #'agent-shell-prompt-queue)
   (map! :map agent-shell-mode-map
         :localleader
-        "N" nil
         "F" nil
         :desc "insert skill" "i" #'my/agent-shell-insert-skill
         :desc "session mode" "m" #'agent-shell-set-session-mode
@@ -820,7 +824,8 @@ No compatibility workaround was removed solely to shorten the file.
         :desc "insert command output" "!" #'agent-shell-insert-shell-command-output
         :desc "usage" "u" #'agent-shell-show-usage
         :desc "acp logs" "g" #'agent-shell-view-acp-logs
-        :desc "name this session" "n" #'my/agent-shell-name-session
+        :desc "regenerate session name" "n" #'my/agent-shell-name-session
+        :desc "enter session name" "N" #'my/agent-shell-rename-session
         :desc "help menu" "?" #'agent-shell-help-menu)
   (add-hook 'agent-shell-diff-mode-hook #'evil-emacs-state)
   (set-popup-rule! "^\\*agent-shell-diff\\*"
@@ -831,7 +836,11 @@ No compatibility workaround was removed solely to shorten the file.
   (setq agent-recall-search-paths '("~/Dev")
         agent-recall-search-function 'consult-ripgrep)
   (add-hook 'agent-shell-mode-hook #'agent-recall-track-sessions)
-  (advice-add 'agent-recall-resume :override #'my/agent-recall-resume))
+  (advice-add 'agent-recall-session-label :around #'my/agent-shell--recall-title)
+  (advice-add 'agent-recall-resume :override #'my/agent-recall-resume)
+  (dolist (command '(agent-recall-resume agent-recall-search agent-recall-browse-project))
+    (advice-add command :around #'my/agent-recall-with-native-titles))
+  (my/agent-shell-refresh-titles))
 #+end_src
 
 * Local overrides
