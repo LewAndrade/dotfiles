@@ -20,7 +20,8 @@
 
 (ert-deftest my/config-implementation-modules-have-lexical-binding-and-valid-syntax ()
   (dolist (name '(my-appearance my-agent-shell my-agent-notifications my-agent-sessions
-                  my-agent-completion my-agent-budget my-org-workflow my-org-calendar))
+                  my-agent-completion my-agent-budget my-org-workflow my-org-calendar
+                  my-zmk-keymap))
     (with-temp-buffer
       (insert-file-contents
        (expand-file-name (format "lisp/%s.el" name) my/config-structure-root))

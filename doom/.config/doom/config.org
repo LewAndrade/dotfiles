@@ -26,6 +26,7 @@ modules, and =packages.el= declares extra packages.
 | Org capture and agenda behavior | [[file:lisp/my-org-workflow.el][my-org-workflow.el]] |
 | Personal calendar authorization and guards | [[file:lisp/my-org-calendar.el][my-org-calendar.el]] |
 | Calendar sync, recurrence, week UI, work integration | Existing =lisp/org-*.el= modules |
+| Visual ZMK Sofle keymap editor and local builder | [[file:lisp/my-zmk-keymap.el][my-zmk-keymap.el]] |
 
 [[file:docs/config-notes.org][Compatibility and troubleshooting notes]] explain the retained workarounds.
 [[file:tests/README.md][Test instructions]] cover safe checks without live notes or calendar writes.
@@ -841,6 +842,21 @@ No compatibility workaround was removed solely to shorten the file.
   (dolist (command '(agent-recall-resume agent-recall-search agent-recall-browse-project))
     (advice-add command :around #'my/agent-recall-with-native-titles))
   (my/agent-shell-refresh-titles))
+#+end_src
+
+* ZMK keyboard
+
+[[file:lisp/my-zmk-keymap.el][The ZMK keymap editor]] opens a visual, Evil-first editor for the Sofle split
+keyboard in =~/Dev/zmk-config/config/sofle.keymap=. =SPC o k= launches the
+editor directly. Inside the editor, =hjkl= moves across keys and encoders,
+=H=/=L= or =1=-=9= switches layers, =RET= edits bindings with completion,
+=w= saves surgically, =b= builds locally in Colima, =P= builds and publishes
+to GitHub Releases for the Android flasher, and =?= opens the Transient menu.
+
+#+begin_src emacs-lisp
+(autoload 'my/zmk-keymap-open "my-zmk-keymap"
+  "Open the visual ZMK Sofle keymap editor." t)
+(map! :leader :desc "Sofle keymap editor" "o k" #'my/zmk-keymap-open)
 #+end_src
 
 * Local overrides
