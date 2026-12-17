@@ -6,7 +6,43 @@
 
 (add-to-list 'custom-theme-load-path
              (file-name-directory (locate-library "doom-everforest-theme")))
-(setq doom-theme 'doom-everforest-light)
+
+(defvar my/light-theme 'doom-everforest-light)
+(defvar my/dark-theme 'doom-everforest)
+
+(defun my/theme-for-appearance (appearance)
+  "Return the Doom theme for macOS APPEARANCE (`light' or `dark')."
+  (pcase appearance
+    ('dark my/dark-theme)
+    ('light my/light-theme)
+    (_ my/light-theme)))
+
+(defun my/apply-theme (theme &optional force)
+  "Activate THEME as the sole enabled theme and update `doom-theme'.
+Skip reloading when THEME is already the only active theme, unless
+FORCE is non-nil."
+  (let ((other-themes (delq theme (copy-sequence custom-enabled-themes))))
+    (when (or force
+              (not (and (eq doom-theme theme)
+                        (eq (car custom-enabled-themes) theme)
+                        (null other-themes))))
+      (mapc #'disable-theme other-themes)
+      (setq doom-theme theme)
+      (load-theme theme t))))
+
+(defun my/apply-system-appearance (appearance)
+  "Switch Doom's theme to match macOS APPEARANCE (`light' or `dark')."
+  (when-let* ((theme (pcase appearance
+                       ('dark my/dark-theme)
+                       ('light my/light-theme))))
+    (if (or after-init-time custom-enabled-themes)
+        (my/apply-theme theme)
+      (setq doom-theme theme))))
+
+(setq doom-theme (my/theme-for-appearance (bound-and-true-p ns-system-appearance)))
+
+(when (boundp 'ns-system-appearance-change-functions)
+  (add-hook 'ns-system-appearance-change-functions #'my/apply-system-appearance))
 
 (defun my/everforest-read-contrast ()
   "Set both themes' contrast from the shared file, or medium if it is missing."
@@ -22,7 +58,7 @@
 (defun my/everforest-reload ()
   "Re-read the shared Everforest contrast and reload the current theme."
   (my/everforest-read-contrast)
-  (load-theme doom-theme t)
+  (my/apply-theme doom-theme t)
   doom-everforest-background)
 
 (my/everforest-read-contrast)
@@ -155,15 +191,11 @@ then outlive its disabling and shadow the new theme's."
    '(markdown-ts-heading-6 :height 1.1 :weight semi-bold)
    '(markdown-ts-setext-heading :height 1.6 :weight bold)))
 
-(defvar my/light-theme 'doom-everforest-light)
-(defvar my/dark-theme 'doom-everforest)
-
 (defun my/toggle-theme ()
   "Toggle between the light and dark Doom themes."
   (interactive)
   (let ((next (if (eq doom-theme my/dark-theme) my/light-theme my/dark-theme)))
-    (setq doom-theme next)
-    (load-theme next t)
+    (my/apply-theme next)
     (message "Switched to %s" next)))
 
 (setq +dashboard-banner-vertical-padding '(4 . 4))

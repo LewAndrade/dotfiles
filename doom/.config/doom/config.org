@@ -32,8 +32,9 @@ modules, and =packages.el= declares extra packages.
 [[file:tests/README.md][Test instructions]] cover safe checks without live notes or calendar writes.
 
 Current choices: Emacs 31.1, Evil with =SPC= leader and =,= localleader,
-Everforest Light, Maple Mono NF, Vertico/Corfu, lsp-mode for Java and Kotlin,
-and OpenCode as the default agent. Claude remains available explicitly.
+Everforest (following macOS appearance), Maple Mono NF, Vertico/Corfu, lsp-mode
+for Java and Kotlin, and OpenCode as the default agent. Claude remains available
+explicitly.
 
 #+begin_src emacs-lisp
 ;;; config.el -*- lexical-binding: t; -*-
@@ -91,8 +92,10 @@ an Emacs display loop. Ordinary scrolling and keyboard zoom stay available.
 ** Appearance
 
 [[file:lisp/my-appearance.el][The appearance module]] owns all Everforest palette adjustments, fonts,
-heading sizes, and the dashboard. =SPC t u= toggles light/dark. Contrast
-comes from =~/.config/everforest/contrast=, shared with Ghostty and OpenCode.
+heading sizes, and the dashboard. On emacs-plus 31.1, Emacs follows the macOS
+light/dark appearance automatically through =ns-system-appearance-change-functions=;
+=SPC t u= still toggles light/dark manually. Contrast comes from
+=~/.config/everforest/contrast=, shared with Ghostty and OpenCode.
 The =everforest= script regenerates the palette and calls =my/everforest-reload=.
 
 #+begin_src emacs-lisp
