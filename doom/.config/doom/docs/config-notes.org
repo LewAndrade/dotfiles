@@ -24,7 +24,7 @@ The behavior in the last column must survive removing or replacing a patch.
 | Area | Targets or hook | Required behavior |
 |------+-----------------+-------------------|
 | Capture frame | =+org-capture/open-frame= | Centered small frame, browser callback preserved, no overlapping capture |
-| Popup kill | =kill-current-buffer=, vterm hook | Close dedicated popup before killing; ordinary buffers unchanged |
+| Popup kill | =kill-current-buffer=, =ghostel-query-before-killing= | Close dedicated popup before killing; ordinary buffers unchanged |
 | Project roots | Doom Projectile dirconfig advice and =.project= marker | jdtls XML neither overrides VCS roots nor becomes ignore rules |
 | Agenda formatting | =org-agenda-format-item=, =org-agenda-highlight-todo= | Compact Today keeps source actions and all time/deadline warnings |
 | Agenda updates | =org-agenda-schedule=, =org-agenda-deadline=, =org-agenda-change-all-lines=, =org-agenda-prepare= | Review sections, tag alignment and workflow order survive redraw |

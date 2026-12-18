@@ -310,7 +310,7 @@ the server can safely ask for input.
 The server supports external captures and agent access through =emacsclient=.
 GUI Emacs imports PATH from interactive login fish because the nvm plugin
 does not activate in a noninteractive shell. Emacs-generated command lines
-use POSIX bash; interactive vterm uses fish.
+use POSIX bash; interactive Ghostel uses fish.
 
 #+begin_src emacs-lisp
 (require 'server)
@@ -320,8 +320,10 @@ use POSIX bash; interactive vterm uses fish.
       exec-path-from-shell-arguments '("-l" "-i"))
 (exec-path-from-shell-initialize)
 (setq shell-file-name (executable-find "bash"))
-(after! vterm
-  (setq vterm-shell (executable-find "fish")))
+(after! ghostel
+  (setq ghostel-shell (executable-find "fish")
+        ghostel-module-directory (expand-file-name "ghostel/" doom-data-dir)
+        ghostel-query-before-killing nil))
 #+end_src
 
 The popup-kill workaround closes a dedicated popup before killing its buffer.
@@ -329,11 +331,6 @@ Other buffers follow Doom's normal path. See the compatibility notes before
 removing it.
 
 #+begin_src emacs-lisp
-(add-hook! 'vterm-mode-hook
-  (defun my/vterm-no-process-prompt-h ()
-    "Do not ask about the running shell when killing a vterm buffer."
-    (when-let* ((process (get-buffer-process (current-buffer))))
-      (set-process-query-on-exit-flag process nil))))
 (defadvice! my/kill-popup-buffer-a (&rest _)
   "Close the popup window when killing its buffer, rather than reusing it."
   :before-until #'kill-current-buffer
@@ -352,7 +349,7 @@ removing it.
 
 jdtls-generated =.project= XML must not become Projectile ignore rules or
 override the enclosing VCS root. Caching stays off for frequently changing
-Gradle output. =SPC o t= toggles vterm; =SPC o T= opens it here.
+Gradle output. =SPC o t= toggles Ghostel; =SPC o T= opens it here.
 
 * Completion and language servers
 

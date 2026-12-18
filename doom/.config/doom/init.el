@@ -45,7 +45,7 @@
        vc                ; version-control and Emacs, sitting in a tree
 
        :term
-       vterm             ; the best terminal emulation in Emacs
+       ghostel           ; terminal emulation powered by libghostty
 
        :checkers
        syntax            ; tasing you for every semicolon you forget
