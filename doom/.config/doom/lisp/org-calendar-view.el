@@ -46,6 +46,11 @@
 (defconst my/org-calendar-view--files
   '("work.org" "personal.org" "calendar-work.org" "calendar-personal.org" "calendar-wise.org"))
 
+(defun my/org-calendar-view--filter (headline timestamp)
+  "Keep standard Org events except Google recurring series anchors."
+  (and (org-timegrid-org-default-filter headline timestamp)
+       (not (and headline (org-element-property :GCAL_AUTO_RECURRING headline)))))
+
 (defmacro my/org-calendar-view--with-settings (auto-save &rest body)
   "Run BODY with the Org backend settings the week uses.
 AUTO-SAVE is evaluated; edits save their files when it is non-nil, and saving
@@ -56,7 +61,7 @@ AUTO-SAVE is evaluated; edits save their files when it is non-nil, and saving
          (org-timegrid-org-auto-save ,auto-save)
          (org-timegrid-org-repeater-history nil)
          (org-timegrid-org-show-done nil)
-         (org-timegrid-org-exclude-properties '(("GCAL_AUTO_RECURRING" . nil)))
+         (org-timegrid-org-filter-function #'my/org-calendar-view--filter)
          (org-timegrid-org-color-function #'my/org-calendar-view--color))
      ,@body))
 
