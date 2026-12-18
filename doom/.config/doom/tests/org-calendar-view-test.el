@@ -3,6 +3,7 @@
 (unless (featurep 'org-calendar-auto)
   (load (expand-file-name "org-calendar-auto-test.el" (file-name-directory load-file-name)) nil t))
 (load (expand-file-name "../lisp/org-calendar-view.el" (file-name-directory load-file-name)) nil t)
+(load (expand-file-name "../lisp/org-calendar-phone.el" (file-name-directory load-file-name)) nil t)
 
 (ert-deftest my/calendar-week-colors-distinguish-five-sources ()
   (let (colors)
@@ -516,3 +517,90 @@
           (my/org-calendar-view-refresh-visible "up to date")
           (should refreshed))
       (kill-buffer buffer))))
+
+(ert-deftest my/calendar-phone-reads-only-personal-calendar ()
+  (my/calendar-test-workspace
+    (my/org-test-append "calendar-personal.org"
+                        "\n* Personal event\n<2026-10-12 Mon 10:00-11:00>\n")
+    (let ((find-file (symbol-function 'find-file-noselect))
+          (my/org-background-buffers nil)
+          (opened nil)
+          (files my/org-calendar-view--files))
+      (cl-letf (((symbol-function 'calendar-current-date) (lambda () '(10 12 2026)))
+                ((symbol-function 'find-file-noselect)
+                 (lambda (file &rest arguments)
+                   (cl-pushnew (expand-file-name file) opened :test #'equal)
+                   (apply find-file file arguments)))
+                ((symbol-function 'my/org-calendar-auto--request)
+                 (lambda (&rest _) (ert-fail "Phone export must stay offline"))))
+        (my/org-calendar-phone-export))
+      (should (equal opened (list (my/org-file "calendar-personal.org"))))
+      (should (equal files my/org-calendar-view--files))
+      (should (string-match-p "^\\* Personal event$"
+                              (my/calendar-view-file-text "calendar-phone.org")))
+      (should-not (get-file-buffer (my/org-file "calendar-personal.org"))))))
+
+(ert-deftest my/calendar-phone-preserves-singles-and-pending-recurring-edits ()
+  (my/calendar-test-workspace
+    (my/org-test-append
+     "calendar-personal.org"
+     (concat "\n* Appointment\n<2026-10-12 Mon 14:00-15:00>\n"
+             "\n* Holiday\n<2026-10-13 Tue>--<2026-10-14 Wed>\n"
+             "\n* CANCELLED Cancelled single\n<2026-10-12 Mon 11:00-12:00>\n"
+             "\n* Series anchor\n:PROPERTIES:\n:GCAL_AUTO_ID: series-id\n"
+             ":GCAL_AUTO_RECURRING: t\n:END:\n"))
+    (my/org-calendar-repeat--ensure-state)
+    (setq my/org-calendar-repeat--events
+          '((:id "edited" :recurringEventId "series-id" :summary "Old title"
+             :start (:date "2026-10-12") :end (:date "2026-10-13"))
+            (:id "removed" :recurringEventId "series-id" :summary "Cancelled occurrence"
+             :start (:date "2026-10-12") :end (:date "2026-10-13"))))
+    (setq my/org-calendar-repeat--pending
+          '((:id "edited"
+             :desired (:id "edited" :recurringEventId "series-id" :summary "Pending title"
+                       :start (:date "2026-10-15") :end (:date "2026-10-16")))
+            (:id "removed" :desired (:status "cancelled"))))
+    (cl-letf (((symbol-function 'calendar-current-date) (lambda () '(10 12 2026))))
+      (my/org-calendar-phone-export))
+    (let ((text (my/calendar-view-file-text "calendar-phone.org")))
+      (should (string-match-p
+               (regexp-quote "* Appointment\n<2026-10-12 Mon 14:00-15:00>") text))
+      (should (string-match-p
+               (regexp-quote "* Holiday\n<2026-10-13 Tue>--<2026-10-14 Wed>") text))
+      (should (string-match-p
+               (regexp-quote "* Pending title\n<2026-10-15 Thu>") text))
+      (should-not (string-match-p "Old title\\|Cancelled\\|Series anchor" text))
+      (should (< (string-match "^\\* Appointment" text)
+                 (string-match "^\\* Holiday" text)
+                 (string-match "^\\* Pending title" text))))
+    (should-not my/calendar-test-calls)))
+
+(ert-deftest my/calendar-phone-keeps-unsaved-personal-calendar-edits ()
+  (my/calendar-test-workspace
+    (let* ((file (my/org-file "calendar-personal.org"))
+           (saved (my/calendar-view-file-text "calendar-personal.org"))
+           (buffer (find-file-noselect file)))
+      (with-current-buffer buffer
+        (goto-char (point-max))
+        (insert "\n* Unsaved event\n<2026-10-12 Mon 10:00-11:00>\n")
+        (let ((position (point)))
+          (cl-letf (((symbol-function 'calendar-current-date) (lambda () '(10 12 2026)))
+                    ((symbol-function 'save-buffer)
+                     (lambda (&rest _) (ert-fail "Phone export must not save source files"))))
+            (my/org-calendar-phone-export))
+          (should (= position (point)))
+          (should (buffer-modified-p))))
+      (should (buffer-live-p buffer))
+      (should (equal saved (my/calendar-view-file-text "calendar-personal.org")))
+      (should (string-match-p "^\\* Unsaved event$"
+                              (my/calendar-view-file-text "calendar-phone.org"))))))
+
+(ert-deftest my/calendar-phone-does-not-rewrite-unchanged-output ()
+  (my/calendar-test-workspace
+    (my/org-test-append "calendar-personal.org"
+                        "\n* Personal event\n<2026-10-12 Mon 10:00-11:00>\n")
+    (cl-letf (((symbol-function 'calendar-current-date) (lambda () '(10 12 2026))))
+      (my/org-calendar-phone-export)
+      (cl-letf (((symbol-function 'write-region)
+                 (lambda (&rest _) (ert-fail "Unchanged export must not write"))))
+        (my/org-calendar-phone-export)))))

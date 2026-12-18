@@ -9,6 +9,7 @@
 
 (require 'calendar)
 (require 'subr-x)
+(defvar my/org-calendar-view--files)
 (declare-function my/org-file "config" (name))
 (declare-function my/org-background-call "org-calendar-config" (fn &rest args))
 ;; Loaded by config.org from org-calendar-view.el, which is not on `load-path'.
@@ -69,7 +70,10 @@
                      (let ((marker (plist-get (org-timegrid-event-source event) :heading-marker)))
                        (and (markerp marker) (marker-buffer marker)
                             (equal (buffer-file-name (marker-buffer marker)) personal))))
-                   (my/org-calendar-view--org-events start end))))
+                   ;; Restrict the backend before it opens and parses files.
+                   ;; Filtering afterwards still scans every task/calendar file.
+                   (let ((my/org-calendar-view--files '("calendar-personal.org")))
+                     (my/org-calendar-view--org-events start end)))))
     (seq-sort-by #'org-timegrid-event-start #'<
                  (append singles (my/org-calendar-view--occurrences start end)))))
 
@@ -88,7 +92,7 @@
 
 (defun my/org-calendar-phone-export ()
   "Write `calendar-phone.org' when its contents change. Never touches the network.
-Org files it has to open are closed again, so the timer leaves no buffers behind."
+Close unused Org buffers opened for this export."
   (interactive)
   (condition-case err
       (let* ((file (my/org-calendar-phone--file))
@@ -116,7 +120,7 @@ Org files it has to open are closed again, so the timer leaves no buffers behind
 (define-minor-mode my/org-calendar-phone-mode
   "Keep `calendar-phone.org' current: after calendar saves, and every 10 minutes.
 The timer also rolls the window forward at the start of a new day."
-  :global t
+  :global t :group 'org
   (when (timerp my/org-calendar-phone--timer)
     (cancel-timer my/org-calendar-phone--timer))
   (setq my/org-calendar-phone--timer nil)
