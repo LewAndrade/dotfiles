@@ -769,6 +769,7 @@ list available with a warning. Resuming retains the selected session's directory
 | =, i= / =C-c i= | Insert an advertised skill, without sending |
 | =, l= / =, != | Copy last response / insert shell-command output |
 | =, m= / =, v= / =, t= / =, s= | Mode / model / thought level / option |
+| =, j= | OpenCode turn history: model, reasoning effort and Jev decision |
 | =, c= / =, k= / =, o= | Cycle mode / interrupt / shell or viewport |
 | =, f= / =, r= / =, R= | Fork / reload / restart |
 | =, q= / =, Q= / =, d= | Queue prompt / resume queue / remove queued prompt |
@@ -848,7 +849,9 @@ No compatibility workaround was removed solely to shorten the file.
   :config
   (setq agent-shell-session-restore-verbosity 'last)
   (setq agent-shell-show-cost-indicator t)
+  (setq agent-shell-chat-label-function #'my/agent-shell-chat-label)
   (advice-add 'agent-shell--make-header-model :around #'my/agent-shell-budget-header-model)
+  (advice-add 'agent-shell--on-notification :around #'my/agent-shell--skip-blank-agent-chunks)
   (advice-add 'comint-send-input :after #'my/agent-shell-normal-state-after-send)
   (advice-add 'agent-shell--file-completion-at-point :around #'my/agent-shell-file-completion)
   (advice-add 'agent-shell--session-title :override #'my/agent-shell-session-title)
@@ -863,6 +866,7 @@ No compatibility workaround was removed solely to shorten the file.
   (defun my/agent-shell-drop-bypass-mode (modes)
     (seq-remove (lambda (m) (string= (map-elt m :id) "bypassPermissions")) modes))
   (advice-add 'agent-shell--get-available-modes :filter-return #'my/agent-shell-drop-bypass-mode)
+  (advice-add 'agent-shell--get-available-models :around #'my/agent-shell--filter-opencode-models)
   (add-hook 'agent-shell-mode-hook #'my/agent-shell-claim-perspective)
   (add-hook 'agent-shell-mode-hook #'my/agent-shell-enable-notifications)
   (add-hook 'agent-shell-mode-hook #'my/agent-shell-enable-titles)
@@ -883,6 +887,7 @@ No compatibility workaround was removed solely to shorten the file.
         :desc "insert skill" "i" #'my/agent-shell-insert-skill
         :desc "session mode" "m" #'agent-shell-set-session-mode
         :desc "model" "v" #'agent-shell-set-session-model
+        :desc "turn models" "j" #'my/agent-shell-turn-models
         :desc "thought level" "t" #'agent-shell-set-session-thought-level
         :desc "config option" "s" #'agent-shell-set-session-config-option
         :desc "cycle session mode" "c" #'agent-shell-cycle-session-mode

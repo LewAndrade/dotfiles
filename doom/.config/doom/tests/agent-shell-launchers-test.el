@@ -157,3 +157,76 @@
       (should (eq (my/agent-shell-opencode-worktree) 'shell-buffer))
       (should (eq received 'opencode))
       (should (eq agent-shell-preferred-agent-config 'claude-code)))))
+
+(ert-deftest my/skip-blank-agent-chunks-drops-leading-whitespace-only ()
+  (let* ((called nil)
+         (orig (lambda (&rest _) (setq called t)))
+         (note (lambda (text &optional id type)
+                 `((method . "session/update")
+                   (params . ((update . ((sessionUpdate . "agent_message_chunk")
+                                         ,@(when id `((messageId . ,id)))
+                                         (content . ((type . ,(or type "text"))
+                                                     (text . ,text)))))))))))
+    ;; Leading whitespace chunk before a tool call or reply is dropped.
+    (my/agent-shell--skip-blank-agent-chunks
+     orig :state '((:last-entry-type . "agent_thought_chunk"))
+     :acp-notification (funcall note "\n\n" "msg_1"))
+    (should-not called)
+    ;; Continuation whitespace inside an active message is preserved.
+    (my/agent-shell--skip-blank-agent-chunks
+     orig :state '((:last-agent-message-id . "msg_1"))
+     :acp-notification (funcall note "\n\n" "msg_1"))
+    (should called)
+    ;; Real text and non-text blocks are never dropped.
+    (setq called nil)
+    (my/agent-shell--skip-blank-agent-chunks
+     orig :state '((:last-entry-type . "agent_thought_chunk"))
+     :acp-notification (funcall note "Done." "msg_2"))
+    (should called)
+    (setq called nil)
+    (my/agent-shell--skip-blank-agent-chunks
+     orig :state '((:last-entry-type . "agent_thought_chunk"))
+     :acp-notification (funcall note "" "msg_3" "image"))
+    (should called)
+    ;; Pending-restore buffering keeps notifications untouched until replay.
+    (setq called nil)
+    (my/agent-shell--skip-blank-agent-chunks
+     orig :state '((:pending-restore . ((:prompt-turns . (nil)))))
+     :acp-notification (funcall note "\n\n" "msg_4"))
+    (should called)))
+
+(ert-deftest my/filter-opencode-models-keeps-floors-new-releases-and-active ()
+  (let* ((state '((:agent-config . ((:identifier . opencode)))))
+         (models (mapcar (lambda (id) `((:model-id . ,id) (:name . ,id)))
+                         '("openai/gpt-6.2-astra"
+                           "openai/gpt-6.3-astra"
+                           "openai/gpt-6.3-astra-fast"
+                           "openai/gpt-6.4-astra"
+                           "openai/gpt-6.4-nova"
+                           "openai/gpt-6.1-sol"
+                           "openai/gpt-6.2-sol"
+                           "openai/gpt-6.2-sol-ultrafast"
+                           "wise-llm-gateway/claude-opus-5"
+                           "wise-llm-gateway/claude-opus-5-5"
+                           "wise-llm-gateway/claude-opus-6"
+                           "wise-llm-gateway-bedrock/mistral-2-devstral"
+                           "wise-llm-gateway-gemini/gemini-3.7-flash"
+                           "wise-llm-gateway-gemini/gemini-3.8-flash"
+                           "wise-llm-gateway-gemini/gemini-3.1-pro-preview"
+                           "wise-llm-gateway-gemini/gemini-4-neon")))
+         (my/agent-shell-ignored-opencode-models '("openai/gpt-6.4-astra")))
+    (cl-letf (((symbol-function 'agent-shell--current-model-id)
+               (lambda (_) "openai/gpt-6.1-sol")))
+      (let ((kept (mapcar (lambda (m) (map-elt m :model-id))
+                          (my/agent-shell--filter-opencode-models
+                           (lambda (&rest _) models) state))))
+        ;; Floor models, new releases, new families, and the active resumed model stay.
+        (should (equal kept
+                       '("openai/gpt-6.3-astra"
+                         "openai/gpt-6.4-nova"
+                         "openai/gpt-6.1-sol"
+                         "openai/gpt-6.2-sol"
+                         "wise-llm-gateway/claude-opus-5-5"
+                         "wise-llm-gateway/claude-opus-6"
+                         "wise-llm-gateway-gemini/gemini-3.8-flash"
+                         "wise-llm-gateway-gemini/gemini-4-neon")))))))
