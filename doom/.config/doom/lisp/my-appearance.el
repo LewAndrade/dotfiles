@@ -77,6 +77,15 @@ FORCE is non-nil."
   `(my/agent-shell-hover :inherit unspecified
                          :background ,(doom-color 'bg) :foreground ,(doom-color 'fg)))
 
+;; `doom-themes-base' sets `gnus-group-news-low-empty' to inherit from
+;; `gnus-group-news-low' under `(t ...)', reversing Emacs's defface while only
+;; defining `gnus-group-news-low' for `(class color)'. During `make-frame',
+;; `x-create-frame-with-faces' recalculates faces before `display-type' is set,
+;; so `gnus-group-news-low' falls back to its defface and Emacs 31 signals an
+;; inheritance cycle.
+(custom-theme-set-faces! '(doom-everforest doom-everforest-light)
+  '(gnus-group-news-low-empty :inherit gnus-group-mail-1-empty :weight normal))
+
 (defun my/agent-shell-remap-hover ()
   "Hover agent-shell's header with `my/agent-shell-hover'."
   (face-remap-add-relative 'mode-line-highlight 'my/agent-shell-hover))

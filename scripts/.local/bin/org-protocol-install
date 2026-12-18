@@ -38,6 +38,10 @@ EOF
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes array" "$PLIST"
 /usr/libexec/PlistBuddy -c "Add :CFBundleURLTypes:0:CFBundleURLSchemes:0 string org-protocol" "$PLIST"
 
+# Editing Info.plist invalidates osacompile's ad-hoc signature, which triggers
+# Elastic Security's invalid plist/code signature block. Re-sign the bundle.
+codesign --force --deep --sign - "$APP"
+
 "$LSREGISTER" -f "$APP"
 # Other apps claim the scheme too (emacs-plus ships "Emacs Client.app", which
 # opens captures in the main frame), so make this one the default handler.
