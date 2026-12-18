@@ -134,9 +134,28 @@ then outlive its disabling and shadow the new theme's."
            `(markdown-inline-code-face
              ((t :inherit markdown-code-face :foreground ,fg :extend nil)))
            `(markdown-ts-code-block
-             ((t :background ,(color "bg2") :extend t)))
+             ((t :background ,(color "bg1") :extend t)))
+           ;; Appear uses this face for the whole block, including the
+           ;; transparent canvas behind diagrams.  Let syntax supply the ink.
+           '(markdown-ts-code-block-markup-hidden
+             ((t :inherit markdown-ts-code-block :extend t)))
+           `(markdown-ts-appear-code-fence-marker
+             ((t :inherit markdown-ts-code-block :foreground ,(color "grey2"))))
+           `(markdown-ts-appear-label
+             ((t :inverse-video nil :weight bold :foreground ,fg
+                 :background ,(color "bg2"))))
            `(markdown-ts-code-span
-             ((t :inherit markdown-ts-code-block :foreground ,fg :extend nil)))
+             ((t :background ,(color "bg2") :extend nil
+                 :foreground ,(if dark (color "aqua") (tint "blue" "fg" 0.35)))))
+           `(markdown-ts-appear-table
+             ((t :background ,(color "bg0") :foreground ,fg)))
+           `(markdown-ts-appear-table-header
+             ((t :inherit markdown-ts-appear-table :weight bold
+                 :background ,(color "bg_blue"))))
+           `(markdown-ts-appear-table-border
+             ((t :inherit markdown-ts-appear-table :foreground ,(color "grey2"))))
+           `(markdown-ts-appear-table-zebra
+             ((t :inherit markdown-ts-appear-table :background ,(color "bg1"))))
            ;; Both themes set these, each its own way: `SPC t u' leaves the
            ;; old theme enabled underneath, so a face only one theme set would
            ;; show through in the other.

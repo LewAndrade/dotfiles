@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="136" viewBox="0 0 480 136">
+  <title>Two pine trees beside a mountain lake at sunrise</title>
+  <rect width="480" height="136" rx="8" fill="#f3ead3"/>
+  <circle cx="314" cy="48" r="28" fill="#e69875"/>
+  <path d="M0 80 94 31 173 69 242 21 344 74 420 42 480 72V94H0Z" fill="#9da9a0"/>
+  <path d="m210 43 32-22 42 22-30-8-11 5-10-6Z" fill="#f3ead3"/>
+  <path d="M0 68 76 44 181 80 270 55 341 81 440 58 480 74V98H0Z" fill="#5d6b66"/>
+  <path d="M0 89H480V128Q480 136 472 136H8Q0 136 0 128Z" fill="#7fbbb3"/>
+  <path d="M278 95h75m-61 9h42m-30 10h23" stroke="#f3ead3" stroke-width="3" stroke-linecap="round"/>
+  <path d="M0 99Q106 105 178 136H8Q0 136 0 128ZM392 136Q440 111 480 109V128Q480 136 472 136Z" fill="#434f55"/>
+  <path id="pine" d="M55 110V94H30L46 70H36L52 48H43L59 19 75 48H66L82 70H72L88 94H63V110Z" fill="#333c43"/>
+  <use xmlns:xlink="http://www.w3.org/1999/xlink" xlink:href="#pine" transform="translate(62 43) scale(.67)"/>
+</svg>

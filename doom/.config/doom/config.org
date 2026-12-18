@@ -18,6 +18,7 @@ modules, and =packages.el= declares extra packages.
 | Area | Source |
 |------+--------|
 | Theme, fonts, faces, dashboard | [[file:lisp/my-appearance.el][my-appearance.el]] |
+| Markdown live preview and list editing | [[file:lisp/my-markdown.el][my-markdown.el]] |
 | Agent launchers, switching, Dev picker | [[file:lisp/my-agent-shell.el][my-agent-shell.el]] |
 | Session labels, resume, deletion | [[file:lisp/my-agent-sessions.el][my-agent-sessions.el]] |
 | Agent notifications and clicks | [[file:lisp/my-agent-notifications.el][my-agent-notifications.el]] |
@@ -111,16 +112,44 @@ The =everforest= script regenerates the palette and calls =my/everforest-reload=
 
 Markdown files open in Emacs 31's built-in =markdown-ts-mode=, which needs the
 =markdown= and =markdown-inline= tree-sitter grammars. Install them once with
-=M-x treesit-install-language-grammar=. =markdown-ts-appear= hides the markup and
-shows the source of the element at point, like =org-appear= does in Org.
-Heading bullets reuse the symbols from =org-modern=. =SPC t m= toggles a
-read-only view.
+=M-x treesit-install-language-grammar=. In Evil normal state, =markdown-ts-appear=
+keeps markup hidden and shows local images inline. Enter insert state to reveal
+the source at point. On a wrapped table or Mermaid diagram, =RET= or =, b=
+opens the entire block for editing. =Esc= restores the preview.
+Heading bullets reuse the symbols from =org-modern= at a consistent body size.
+Checkboxes use line-sized icons rather than font-dependent glyphs.
+=SPC t m= toggles read-only access without changing the preview.
+
+In normal state, press =RET= on a task to check or uncheck it. On a link,
+=RET= opens the link. Use =, t x= to toggle the task from there.
+Press =, r= to renumber the current list level from its first number.
+
+In insert state, =RET= creates the next list item or an unchecked task.
+Press =RET= on an empty item to end the list. =S-RET= inserts a continuation
+line without a new bullet. =C-RET= and =M-RET= insert an item after the
+current line in normal or insert state. =TAB= and =S-TAB= indent and outdent
+list items with their children. On headings, =TAB= folds the section.
+Tables retain cell navigation, and code blocks retain native indentation.
+Markdown supports numbered lists, but not alphabetic markers such as =a.=.
+
+Fenced code uses the language tag and falls back to an installed conventional
+mode when the grammar is missing. Untagged drafts with bold text or links
+get Markdown highlighting. Use =text= to keep a block completely plain.
+Long lines wrap on screen without adding line breaks to the file.
 
 Math formulas (=$...$= and =$$...$$=) render through MathJax, which needs
-Node.js. Mermaid blocks render through =mmdc=, installed with
+Node.js. Display formulas also show a live preview below the source while
+you edit. Mermaid blocks render through =mmdc=, installed with
 =npm install -g @mermaid-js/mermaid-cli=. It borrows Google Chrome, so
-puppeteer needs no browser download of its own. A formula or diagram that
-fails to render keeps its source and shows the error on hover.
+puppeteer needs no browser download of its own. Diagrams use Everforest
+unless the source includes front matter or a Mermaid directive.
+
+For PDF export, install Pandoc and Typst with =brew install pandoc typst=.
+Press =, p= to preview the current buffer in Emacs. Choose Everforest,
+Print or Classic. Press =, e= and select =pdf= to save a copy. Choose
+=pandoc= for Everforest, =pandoc-print= for a low-ink layout with Charter,
+or =pandoc-classic= for Pandoc's original layout. All three render Mermaid
+diagrams when =mmdc= is available.
 
 Doom's Markdown localleader keys belong to =markdown-mode=, so the same
 layout is rebuilt here for =markdown-ts-mode=:
@@ -130,42 +159,64 @@ layout is rebuilt here for =markdown-ts-mode=:
 | =, i b= / =i= / =s= / =c= | Bold, italic, strike through, inline code |
 | =, i x= | Remove emphasis |
 | =, i C= / =Q= / =-= | Code block, quote, rule |
-| =, i t= / =T= / =l= | Table, table of contents, list item |
+| =, i T= / =, i l= | Table of contents, list item |
 | =, h= | Promote, demote, move heading up or down |
-| =, T= | Table rows, columns, alignment, transpose, export |
+| =, i t= | Create a table and move to the first heading |
+| =, T c= / =, T C= | Insert a column to the right or left of the current cell |
+| =, T r= / =, T R= | Insert a row below or above the current row |
+| =, T d= / =, T D= | Delete the current row or column |
+| =, T a= / =, T t= / =, T e= | Align, transpose or export the table |
 | =, t= | Toggle markup hiding, inline images, checkbox, appear mode |
-| =, e= | Export, for example to HTML with Pandoc |
+| =, t r= | Toggle source reveal as the cursor moves |
+| =, b= | Edit a wrapped table or diagram |
+| =, z i= / =, z o= | Zoom the diagram under the cursor in or out |
+| =, z f= / =, z 0= | Fit the whole diagram in the window or reset its size |
+| =, m r= / =, m e= / =, m s= | Refresh formulas, show a formula error, stop the MathJax worker |
+| =, e= | Export to HTML or PDF with Pandoc |
+| =, p= | Preview a PDF in the selected style |
 | =, r= / =n= / =N= | Renumber list, next and previous code block |
 
 #+begin_src emacs-lisp
 (use-package! markdown-ts-mode
-  :mode ("\\.\\(md\\|markdown\\)\\'" . markdown-ts-mode))
+  :mode ("\\.\\(md\\|markdown\\)\\'" . markdown-ts-mode)
+  :config
+  (require 'my-markdown)
+  (setq-default markdown-ts-inline-images t)
+  (setq markdown-ts-checked-checkbox 'icon
+        markdown-ts-unchecked-checkbox 'icon))
 (use-package! markdown-ts-mode-x
   :after markdown-ts-mode)
-
-(defconst my/markdown-chrome "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-  "Browser that `mmdc' uses, so puppeteer needs no download of its own.")
-(defun my/markdown-render-mermaid (language code theme callback)
-  "Render CODE with `mmdc' through Chrome, then call CALLBACK."
-  (let ((process-environment
-         (if (file-executable-p my/markdown-chrome)
-             (cons (concat "PUPPETEER_EXECUTABLE_PATH=" my/markdown-chrome)
-                   process-environment)
-           process-environment)))
-    (markdown-ts-appear-diagram-mmdc language code theme callback)))
 
 (use-package! markdown-ts-appear
   :hook (markdown-ts-mode . markdown-ts-appear-mode)
   :config
-  (setq markdown-ts-appear-heading-bullets '("◉" "○" "◈" "◇" "◦")
+  (setq markdown-ts-appear-heading-bullets '("◉" "○" "◈" "◇" "◦" "•")
+        markdown-ts-appear-block-reveal 'explicit
+        markdown-ts-appear-table-reveal 'table
         markdown-ts-appear-enable-math-preview t
+        markdown-ts-appear-mathjax-edit-preview t
+        ;; Fit the window without shrinking tall diagrams to a few source lines.
+        markdown-ts-appear-diagram-size 'window
         markdown-ts-appear-diagram-renderers '(("mermaid" . my/markdown-render-mermaid))))
 
 (map! :after markdown-ts-mode
       :map markdown-ts-mode-map
+      :i "RET" #'my/markdown-newline
+      :i "<return>" #'my/markdown-newline
+      :n "RET" #'my/markdown-normal-return
+      :n "<return>" #'my/markdown-normal-return
+      :i "S-<return>" #'my/markdown-continuation
+      :ni "C-<return>" #'my/markdown-insert-item
+      :ni "M-RET" #'my/markdown-insert-item
+      :ni "TAB" #'my/markdown-tab
+      :ni "<tab>" #'my/markdown-tab
+      :ni "<backtab>" #'my/markdown-backtab
+      :ni "S-<tab>" #'my/markdown-backtab
       :localleader
+      :desc "Edit table or diagram" "b" #'my/markdown-edit-block
       :desc "Export" "e" #'markdown-ts-convert
-      :desc "Renumber list" "r" #'markdown-ts-renumber-list
+      :desc "Preview PDF" "p" #'my/markdown-preview-pdf
+      :desc "Renumber list" "r" #'my/markdown-renumber-list
       :desc "Next code block" "n" #'markdown-ts-move-to-next-code-block
       :desc "Previous code block" "N" #'markdown-ts-move-to-previous-code-block
       (:prefix ("i" . "insert")
@@ -178,7 +229,7 @@ layout is rebuilt here for =markdown-ts-mode=:
        :desc "Blockquote" "Q" (cmd! (markdown-ts-insert-structure ?q))
        :desc "Horizontal rule" "-" (cmd! (markdown-ts-insert-structure ?d))
        :desc "List item" "l" #'markdown-ts-insert-list-item
-       :desc "Table" "t" #'markdown-ts-table-insert-table
+       :desc "Create table" "t" #'my/markdown-insert-table
        :desc "Table of contents" "T" #'markdown-ts-toc-generate)
       (:prefix ("h" . "heading")
        :desc "Promote" "h" #'markdown-ts-promote
@@ -188,8 +239,18 @@ layout is rebuilt here for =markdown-ts-mode=:
       (:prefix ("t" . "toggle")
        :desc "Markup hiding" "m" #'markdown-ts-toggle-hide-markup
        :desc "Inline images" "i" #'markdown-ts-toggle-inline-images
-       :desc "Checkbox" "x" #'markdown-ts-toggle-checkbox
-       :desc "Reveal source at point" "a" #'markdown-ts-appear-mode)
+       :desc "Checkbox" "x" #'my/markdown-toggle-task
+       :desc "Live preview" "a" #'markdown-ts-appear-mode
+       :desc "Reveal source at point" "r" #'my/markdown-toggle-reveal)
+      (:prefix ("z" . "diagram zoom")
+       :desc "Zoom in" "i" (cmd! (my/markdown-zoom-diagram 'in))
+       :desc "Zoom out" "o" (cmd! (my/markdown-zoom-diagram 'out))
+       :desc "Fit diagram to window" "f" (cmd! (my/markdown-zoom-diagram 'fit))
+       :desc "Reset zoom" "0" (cmd! (my/markdown-zoom-diagram 'reset)))
+      (:prefix ("m" . "math")
+       :desc "Refresh formulas" "r" #'markdown-ts-appear-mathjax-refresh
+       :desc "Show formula error" "e" #'markdown-ts-appear-mathjax-show-error
+       :desc "Stop MathJax worker" "s" #'markdown-ts-appear-mathjax-stop)
       (:prefix ("T" . "table")
        :desc "Align table" "a" #'markdown-ts-table-align-table
        :desc "Row below" "r" #'markdown-ts-table-insert-row-below
@@ -200,6 +261,20 @@ layout is rebuilt here for =markdown-ts-mode=:
        :desc "Delete column" "D" #'markdown-ts-table-delete-column
        :desc "Transpose" "t" #'markdown-ts-table-transpose-table
        :desc "Export" "e" #'markdown-ts-table-export-table))
+#+end_src
+
+** PDF viewer
+
+In PDF previews and saved PDFs, press =i= to zoom in, =o= to zoom out,
+=0= to reset the zoom and =O= to open the outline.
+
+#+begin_src emacs-lisp
+(defun my/pdf-view-keys ()
+  "Use single-key zoom shortcuts in Evil normal state."
+  (evil-local-set-key 'normal (kbd "i") #'pdf-view-enlarge)
+  (evil-local-set-key 'normal (kbd "o") #'pdf-view-shrink)
+  (evil-local-set-key 'normal (kbd "O") #'pdf-outline))
+(add-hook 'pdf-view-mode-hook #'my/pdf-view-keys)
 #+end_src
 
 ** Capture frame
@@ -627,7 +702,8 @@ existing Doom prefixes rather than replacing the whole prefix map.
   (interactive)
   (pcase major-mode
     ('markdown-ts-view-mode (markdown-ts-mode) (setq buffer-read-only nil))
-    ('markdown-ts-mode (markdown-ts-view-mode))
+    ;; Switching major modes tears down the live preview and its overlays.
+    ('markdown-ts-mode (read-only-mode 'toggle))
     ('markdown-view-mode (markdown-mode))
     (_ (markdown-view-mode))))
 (map! :leader
